@@ -1,0 +1,11 @@
+product_id,product_name,category,unit_terjual,omzet_bersih,kelas_abc
+OLI-0030,Shell Helix Diesel 6 L,Oli,715,315072940,A
+OLI-0037,Pertamina Fastron Diesel 6 L,Oli,589,191668100,A
+OLI-0036,Pertamina Fastron Full Sintetis 4 L,Oli,376,173319360,A
+OLI-0040,TOP 1 Semi Sintetis 4 L,Oli,420,128120020,A
+OLI-0033,Castrol Magnatec Diesel 6 L,Oli,270,125450740,A
+SPC-0011,Shockbreaker Depan Mobil Bosch,Spare part mobil,163,120804800,A
+SPM-0032,Shock Belakang Motor Honda Genuine Parts,Spare part motor,355,107317600,A
+AKI-0012,Aki Incoe Mobil 12V 60Ah,Aki,112,105628300,A
+SPC-0012,Shockbreaker Depan Mobil Aftermarket,Spare part mobil,213,102741700,A
+AKI-0008,Aki GS Astra Mobil 12V 55Ah,Aki,99,102681000,A

@@ -1,0 +1,5 @@
+model,MAE,RMSE,WAPE_pct,terbaik
+Rata-rata 4 minggu,11.16,18.85,24.27,True
+Linear Regression (lag + seri),11.38,20.65,24.74,False
+Random Forest (lag + seri),13.14,26.35,28.57,False
+Naive (minggu lalu),16.95,31.18,36.87,False
