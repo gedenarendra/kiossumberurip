@@ -364,6 +364,249 @@ async function createTransaction({
   }
 }
 
+async function listTransactions({
+  branchId,
+  dateFrom,
+  dateTo,
+  customerId,
+  search,
+  limit = 50,
+  offset = 0,
+}) {
+  const conditions = ['1=1'];
+  const params = [];
+
+  if (branchId) {
+    params.push(branchId);
+    conditions.push(`t.branch_id = $${params.length}`);
+  }
+
+  if (dateFrom) {
+    params.push(dateFrom);
+    conditions.push(`t.transaction_date >= $${params.length}::date`);
+  }
+
+  if (dateTo) {
+    params.push(dateTo);
+    conditions.push(`t.transaction_date <= $${params.length}::date`);
+  }
+
+  if (customerId) {
+    params.push(customerId);
+    conditions.push(`t.customer_id = $${params.length}`);
+  }
+
+  if (search) {
+    params.push(`%${search}%`);
+    conditions.push(`t.transaction_id ILIKE $${params.length}`);
+  }
+
+  const whereClause = conditions.join(' AND ');
+
+  const countResult = await pool.query(
+    `SELECT COUNT(*)::int AS total
+     FROM transactions t
+     WHERE ${whereClause}`,
+    params
+  );
+  const total = countResult.rows[0]?.total ?? 0;
+
+  params.push(limit, offset);
+  const limitIdx = params.length - 1;
+  const offsetIdx = params.length;
+
+  const { rows } = await pool.query(
+    `SELECT
+       t.transaction_id,
+       t.branch_id,
+       b.branch_name,
+       t.transaction_date,
+       t.transaction_type,
+       t.customer_type_snapshot,
+       t.customer_id,
+       c.customer_name,
+       t.total_items,
+       t.gross_amount,
+       t.discount_amount,
+       t.net_amount,
+       t.payment_method,
+       t.payment_amount,
+       t.change_amount,
+       t.status,
+       t.data_source,
+       t.created_at
+     FROM transactions t
+     INNER JOIN branches b ON b.branch_id = t.branch_id
+     LEFT JOIN customers c ON c.customer_id = t.customer_id
+     WHERE ${whereClause}
+     ORDER BY t.transaction_date DESC, t.transaction_id DESC
+     LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+    params
+  );
+
+  return {
+    total,
+    items: rows.map((row) => ({
+      transactionId: row.transaction_id,
+      branchId: row.branch_id,
+      branchName: row.branch_name,
+      transactionDate: row.transaction_date,
+      transactionType: row.transaction_type,
+      customerType: row.customer_type_snapshot,
+      customerId: row.customer_id,
+      customerName: row.customer_name,
+      totalItems: row.total_items,
+      grossAmount: row.gross_amount,
+      discountAmount: row.discount_amount,
+      netAmount: row.net_amount,
+      paymentMethod: row.payment_method,
+      paymentAmount: row.payment_amount,
+      changeAmount: row.change_amount,
+      status: row.status,
+      data_source: row.data_source || 'synthetic',
+      createdAt: row.created_at,
+    })),
+  };
+}
+
+async function fetchTransactionHeader(transactionId, { branchScope }) {
+  const params = [transactionId];
+  let branchClause = '';
+
+  if (branchScope) {
+    params.push(branchScope);
+    branchClause = ` AND t.branch_id = $${params.length}`;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT
+       t.transaction_id,
+       t.branch_id,
+       b.branch_name,
+       t.customer_id,
+       t.transaction_date,
+       t.transaction_type,
+       t.customer_type_snapshot,
+       t.total_items,
+       t.gross_amount,
+       t.discount_amount,
+       t.net_amount,
+       t.total_cost,
+       t.other_cost,
+       t.gross_profit,
+       t.payment_method,
+       t.payment_amount,
+       t.change_amount,
+       t.status,
+       t.discount_reason,
+       t.created_at,
+       t.created_by,
+       c.customer_name
+     FROM transactions t
+     INNER JOIN branches b ON b.branch_id = t.branch_id
+     LEFT JOIN customers c ON c.customer_id = t.customer_id
+     WHERE t.transaction_id = $1${branchClause}
+     LIMIT 1`,
+    params
+  );
+
+  if (rows.length === 0) {
+    throw Object.assign(new Error('Transaksi tidak ditemukan'), {
+      status: 404,
+      code: 'TRANSACTION_NOT_FOUND',
+    });
+  }
+
+  return rows[0];
+}
+
+async function fetchTransactionLines(transactionId, { includeFinancials }) {
+  const financialCols = includeFinancials
+    ? `d.cost_subtotal,
+       d.profit,`
+    : '';
+
+  const { rows } = await pool.query(
+    `SELECT
+       d.detail_id,
+       d.product_id,
+       p.product_name,
+       p.category_name,
+       d.quantity,
+       d.unit_price,
+       d.discount,
+       d.discount_pct_applied,
+       d.subtotal,
+       ${financialCols}
+       d.created_at
+     FROM transaction_details d
+     INNER JOIN products p ON p.product_id = d.product_id
+     WHERE d.transaction_id = $1
+     ORDER BY d.detail_id`,
+    [transactionId]
+  );
+
+  return rows.map((row) => {
+    const line = {
+      detailId: row.detail_id,
+      productId: row.product_id,
+      productName: row.product_name,
+      categoryName: row.category_name,
+      quantity: row.quantity,
+      unitPrice: row.unit_price,
+      discountAmount: row.discount,
+      discountPctApplied: Number(row.discount_pct_applied),
+      lineNet: row.subtotal,
+    };
+
+    if (includeFinancials) {
+      line.costSubtotal = row.cost_subtotal;
+      line.profit = row.profit;
+    }
+
+    return line;
+  });
+}
+
+async function getTransactionById(transactionId, { branchScope, includeFinancials }) {
+  const header = await fetchTransactionHeader(transactionId, { branchScope });
+  const items = await fetchTransactionLines(transactionId, { includeFinancials });
+
+  const payload = {
+    transactionId: header.transaction_id,
+    branchId: header.branch_id,
+    branchName: header.branch_name,
+    transactionDate: header.transaction_date,
+    customerId: header.customer_id,
+    customerName: header.customer_name,
+    customerType: header.customer_type_snapshot,
+    transactionType: header.transaction_type,
+    paymentMethod: header.payment_method,
+    paymentAmount: header.payment_amount,
+    changeAmount: header.change_amount,
+    status: header.status,
+    discountReason: header.discount_reason,
+    totals: {
+      grossAmount: header.gross_amount,
+      discountAmount: header.discount_amount,
+      netAmount: header.net_amount,
+      partnerFeeAmount: header.other_cost,
+      amountDue: header.net_amount,
+    },
+    items,
+    createdAt: header.created_at,
+    data_source: 'synthetic',
+  };
+
+  if (includeFinancials) {
+    payload.totals.totalCost = header.total_cost;
+    payload.totals.grossProfit = header.gross_profit;
+    payload.createdBy = header.created_by;
+  }
+
+  return payload;
+}
+
 async function getReceipt(transactionId, { branchScope }) {
   const params = [transactionId];
   let branchClause = '';
@@ -464,4 +707,10 @@ async function getReceipt(transactionId, { branchScope }) {
   };
 }
 
-module.exports = { createTransaction, getReceipt, SERVICE_CATEGORY };
+module.exports = {
+  createTransaction,
+  listTransactions,
+  getTransactionById,
+  getReceipt,
+  SERVICE_CATEGORY,
+};

@@ -2,7 +2,7 @@
 
 **Proyek:** A26-CS188 (asisten proyek / Project Plan backend)  
 **Repositori:** `kios-sumber-urip-backend`  
-**Terakhir diperbarui:** 2026-12-05 (Asia/Makassar)  
+**Terakhir diperbarui:** 2026-12-05 (Asia/Jakarta) — MVP POS frontend-ready  
 **Base URL API:** `http://localhost:3000/api/v1`
 
 Dokumen ini merangkum pekerjaan backend dari awal integrasi handoff Data Science hingga snapshot saat ini, disertai acuan kontrak data, handoff, dan Project Plan, serta rencana langkah sampai backend MVP siap integrasi frontend.
@@ -90,19 +90,19 @@ Legenda: **✓** selesai menurut kriteria / uji · **△** sebagian (kode atau u
 | 1 | Bootstrap Express | ✓ | `npm run dev`, health OK |
 | 2 | Schema PG + pool | ✓ | Init + migrasi 002–004 sesuai kebutuhan DB |
 | 3 | Seed DS + validasi | ✓ | `db:seed`, `db:validate` |
-| 4 | Fondasi API modular | △ | Struktur ada; envelope masih `success` + `data` (bukan API Contract v2 penuh) |
-| 5 | Auth + cabang aktif | △ | Kode lengkap; konfirmasi uji PATCH cabang kasir |
-| 6 | Master data | ✓ | Uji PowerShell 2026-12-05 lulus |
-| 7 | Mesin diskon | ✗ | `GET /discount-rules` ✓; **`POST /discounts/calculate` belum** |
-| 8 | Inventori | ✗ | Data di DB ✓; **`GET /api/v1/inventory` belum** (stok per cabang aktif) |
-| 9 | Transaksi POS | ✗ | **`POST /transactions` atomik** + kurangi stok (kecuali jasa) belum |
+| 4 | Fondasi API modular | △ | Struktur ada; envelope **`success` + `data` + `meta`** (stabil untuk React; bukan API Contract v2 penuh) |
+| 5 | Auth + cabang aktif | ✓ | Uji HTTP 2026-12-05: kasir PATCH BR01 ✓, BR02 **403**; admin lintas cabang ✓; PATCH mengembalikan **JWT baru** |
+| 6 | Master data | ✓ | Uji PowerShell 2026-12-05 lulus; kasir **403** `GET /products/costs` ✓ |
+| 7 | Mesin diskon | ✓ | `POST /api/v1/discounts/calculate` + `GET /discount-rules` |
+| 8 | Inventori | ✓ | `GET /api/v1/inventory` — scope cabang kasir/admin |
+| 9 | Transaksi POS | ✓ | `POST /transactions` atomik + `GET /transactions` + `GET /:id` + receipt; riwayat termasuk seed historis per cabang |
 | 10 | Restock draft | ✗ | Baca rekomendasi ✓; endpoint draf pemesanan belum |
 | 11 | Proxy FastAPI (GenAI) | ✗ | — |
 | 12 | Dashboard / embed | △ | API summary/restock/forecast ✓; embed Streamlit / `stock_risk` endpoint opsional belum |
 | 13–14 | Integrasi FE / hardening | ✗ | — |
 | 15–16 | Uji & deploy | ✗ | — |
 
-**Tahap terendah yang belum selesai:** **8** (inventori API), lalu **7** (kalkulasi diskon), **9** (transaksi).
+**Tahap terendah untuk integrasi FE berikutnya:** **10** (restock draft / laporan habis), lalu **11–12** (GenAI & analitik opsional).
 
 ---
 
@@ -112,10 +112,10 @@ Legenda: **✓** selesai menurut kriteria / uji · **△** sebagian (kode atau u
 
 | # | Aturan | Status di repo |
 |---|--------|----------------|
-| 1 | `product_costs` / harga modal **hanya pemilik** | △ Role `admin`; route `/products/costs` ditolak untuk `cashier` — **audit uji 403** |
+| 1 | `product_costs` / harga modal **hanya pemilik** | ✓ Role `admin`; kasir **403** `FORBIDDEN` pada `/products/costs` (uji HTTP 2026-12-05) |
 | 2 | Penanda data demonstrasi | △ `syntheticMeta` di banyak response; kolom `is_synthetic` / `data_source` di DB belum seragam di semua tabel |
 | 3 | Paket sensitif tidak bocor | △ `.env` jangan di-commit; OWNER_ONLY tidak di response kasir |
-| 4 | Harga akhir = `unit_price × (1 − diskon%)`; diskon ≤ `products.discount_percentage`; `partner_fee_pct` **bukan** diskon | ✗ Belum terbukti end-to-end sampai **`POST /discounts/calculate`** dan **`POST /transactions`** |
+| 4 | Harga akhir = `unit_price × (1 − diskon%)`; diskon ≤ `products.discount_percentage`; `partner_fee_pct` **bukan** diskon | ✓ Terbukti lewat **`POST /discounts/calculate`** + **`POST /transactions`** (uji HTTP 2026-12-05) |
 
 ### 4.2 Urutan impor seed (kontrak)
 
@@ -148,71 +148,59 @@ Legenda: **✓** selesai menurut kriteria / uji · **△** sebagian (kode atau u
 **Master & operasional**
 
 - `GET /api/v1/branches`, `/categories`, `/customers`, `/products`, `/services`, `/discount-rules`
-- `GET /api/v1/products/costs` (admin)
+- `GET /api/v1/products/costs` (**admin**)
+- `GET /api/v1/inventory` (kasir cabang aktif; admin opsional `?branchId=`)
+- `POST /api/v1/discounts/calculate`
+- `POST /api/v1/transactions`, `GET /api/v1/transactions`, `GET /api/v1/transactions/:transactionId`, `GET .../receipt`
 
 **Dasbor & analitik (admin)**
 
 - `GET /api/v1/dashboard/summary`, `/dashboard/restock-recommendations`, `/dashboard/demand-forecast`
 - `GET /api/v1/restock-recommendations`, `/demand-forecast` (alias)
 
-**Belum ada (prioritas MVP)**
+**Belum (tahap lanjutan)**
 
-- `GET /api/v1/inventory`
-- `POST /api/v1/discounts/calculate`
-- `POST /api/v1/transactions`
-- Proxy FastAPI, restock draft, dll. (Project Plan tahap lanjutan)
+- Proxy FastAPI / assistant, restock **draft** workflow, embed Streamlit, deploy produksi
+
+### 5.1 Alur REST untuk frontend React (MVP kasir)
+
+1. `POST /auth/login` → simpan `token`.
+2. (Opsional) `PATCH /auth/active-branch` dengan `{ "branchId": "BR01" }` → **ganti token** dari response.
+3. Katalog: `GET /products`, `GET /services`, `GET /customers?customerType=rekanan`.
+4. Stok cabang: `GET /inventory?search=...`.
+5. Preview keranjang: `POST /discounts/calculate` dengan `customerType` + `items[{ productId, quantity, requestedDiscountPct? }]`.
+6. Bayar: `POST /transactions` dengan `paymentMethod`, `paymentAmount`, field yang sama; **jangan** kirim total final dari klien sebagai sumber kebenaran.
+7. Nota / detail: `GET /transactions/:transactionId/receipt` atau `GET /transactions/:transactionId` (kasir: tanpa `totalCost`/`profit` per baris; **admin**: ada).
+8. Riwayat: `GET /transactions?limit=50&offset=0` (+ filter `dateFrom`, `dateTo`, `search`, `branchId` untuk admin).
+
+**Envelope (Tahap 4 interim):** `{ "success": true, "data": ..., "meta": { "data_source": "synthetic", "disclaimer": "...", ... } }` — error: `{ "success": false, "error": { "code", "message", "details?" } }`.
+
+**Akun uji lokal:** `kasir1` / `Kasir123!` (BR01), `admin` / `Admin123!`.
 
 ---
 
-## 6. Langkah selanjutnya hingga backend MVP selesai
+## 6. Langkah selanjutnya (setelah MVP POS frontend)
 
-Urutan disarankan selaras **Project Handoff §7** dan **Project Plan backend** (POS inti dulu, GenAI/deploy belakangan).
+**POS inti (Tahap 5–9) siap integrasi React.** Fokus berikutnya selaras Project Handoff:
 
-### 6.1 Tahap 8 — Inventori
+### 6.1 Integrasi frontend (Tahap 14 — paralel)
 
-**Tujuan:** Kasir/admin melihat stok **cabang aktif** (`active_branch_id` dari JWT atau query eksplisit untuk admin).
+- Sambungkan halaman kasir ke alur §5.1; tangani **428** `ACTIVE_BRANCH_REQUIRED` dengan PATCH cabang.
+- Tangani **409** stok / **400** pembayaran dari `POST /transactions`.
+- Riwayat: paginasi `meta.total` + `limit`/`offset` pada `GET /transactions` (data mencakup transaksi historis seed + transaksi live `TRX-...`).
 
-**Kriteria selesai (indikatif):**
-
-- `GET /api/v1/inventory` dengan filter cabang (kasir: paksa cabang sendiri / cabang aktif).
-- Join `inventory` + `products`; **tidak** mengekspos `product_costs`.
-- Jasa servis: boleh tidak muncul atau stok N/A (non-stok fisik).
-- Response + `meta` sintetis; uji PowerShell dengan token kasir.
-
-### 6.2 Tahap 7 — Kalkulasi diskon
-
-**Tujuan:** `POST /api/v1/discounts/calculate` — validasi terhadap `discount_rules`, `categories`, `products.discount_percentage`, perilaku **rekanan** (batas umum hingga ~15% sesu handoff/plan).
-
-**Kriteria:** Body berisi item keranjang + `customer_type` / `customer_id`; return harga per baris, diskon%, subtotal; tolak diskon di atas batas; `partner_fee_pct` dipisahkan sebagai biaya toko, bukan diskon line item.
-
-### 6.3 Tahap 9 — Transaksi POS
-
-**Tujuan:** `POST /api/v1/transactions` dalam **satu transaksi DB**: header + details, update `inventory.stock_qty` untuk produk fisik, **tanpa** mengurangi stok untuk `Jasa servis`.
-
-**Kriteria:** Idempotensi/nomor transaksi sesuai keputusan §6 handoff; konsistensi `net_amount`, `profit`; role kasir terikat cabang; meta sintetis.
-
-### 6.4 Tahap 5 — Tutup verifikasi
-
-- Uji resmi `PATCH /auth/active-branch` untuk kasir vs admin.
-- Dokumentasikan token refresh setelah PATCH (JWT baru dengan `activeBranchId`).
-
-### 6.5 Tahap 4 / integrasi frontend (paralel jika perlu)
-
-- Sepakati envelope JSON: tetap `success` + `data` + `meta` **atau** migrasi ke API Contract v2 (`status`, `message`, `data`).
-- Dokumentasikan alias path restock/forecast untuk tim React.
-
-### 6.6 Tahap 10–12 — Analitik lanjutan
+### 6.2 Tahap 10 — Restock draft & laporan habis
 
 - Restock **draft** (bukan hanya baca CSV).
 - Endpoint opsional `stock_risk_classification` jika FE butuh.
 - Embed / auth Streamlit (keputusan tim).
 
-### 6.7 Tahap 11 — Proxy FastAPI (GenAI)
+### 6.3 Tahap 11 — Proxy FastAPI (GenAI)
 
 - Routing intent ke backend inventory/transaksi setelah POS inti stabil.
 - Mapping alias dari paket `for_genai/` (bukan scope kontrak DS fullstack, tapi Project Plan).
 
-### 6.8 Tahap 15–16 — Uji & deploy
+### 6.4 Tahap 15–16 — Uji & deploy
 
 - Kumpulan skenario uji (kasir cabang BR01, admin lintas cabang, 403 modal).
 - Environment production: `NODE_ENV=production`, sembunyikan detail DB di error.
@@ -232,6 +220,12 @@ npm run db:seed
 npm run db:validate
 npm run db:seed-users
 npm run dev
+```
+
+**Smoke MVP POS (Git Bash / WSL, server harus jalan):**
+
+```bash
+bash scripts/smoke-mvp-pos.sh
 ```
 
 **Tes cepat master data (PowerShell):**
@@ -260,7 +254,7 @@ Invoke-RestMethod -Uri "http://localhost:3000/api/v1/services" -Headers $h
 
 ## 9. Prompt lanjut untuk sesi AI / developer berikutnya
 
-> Lanjutkan Backend Kios Sumber Urip (A26-CS188). Baca `RANGKUMAN_PROGRESS_BACKEND.md`, `KONTRAK_DATA_DS_KE_FULLSTACK.md`, dan `PROJECT_HANDOFF_BACKEND_KIOS_SUMBER_URIP.md`. Verifikasi health + `db:validate`. Kerjakan **Tahap 8** (`GET /inventory`), lalu **Tahap 7** (`POST /discounts/calculate`), lalu **Tahap 9** (`POST /transactions`). Ikuti aturan jasa non-stok dan RBAC modal. Berikan instruksi CMD Windows + contoh request/response per tahap.
+> Lanjutkan Backend Kios Sumber Urip (A26-CS188). Baca `RANGKUMAN_PROGRESS_BACKEND.md` (§5.1 alur React). MVP POS selesai — lanjut **Tahap 10** (restock draft) atau dukungan integrasi FE. Jalankan `bash scripts/smoke-mvp-pos.sh` setelah perubahan POS/RBAC.
 
 ---
 

@@ -57,4 +57,34 @@ const transactionIdParamSchema = Joi.object({
   transactionId: Joi.string().trim().max(30).required(),
 });
 
-module.exports = { createTransactionSchema, transactionIdParamSchema };
+const isoDateField = Joi.string()
+  .pattern(/^\d{4}-\d{2}-\d{2}$/)
+  .optional();
+
+const listTransactionsQuery = Joi.object({
+  branchId: Joi.string().valid('BR01', 'BR02', 'BR03').optional(),
+  branch_id: Joi.string().valid('BR01', 'BR02', 'BR03').optional(),
+  dateFrom: isoDateField,
+  date_from: isoDateField,
+  dateTo: isoDateField,
+  date_to: isoDateField,
+  customerId: Joi.string().trim().max(10).optional(),
+  customer_id: Joi.string().trim().max(10).optional(),
+  search: Joi.string().trim().max(30).optional(),
+  limit: Joi.number().integer().min(1).max(200).default(50),
+  offset: Joi.number().integer().min(0).default(0),
+}).custom((value) => ({
+  branchId: value.branchId || value.branch_id,
+  dateFrom: value.dateFrom || value.date_from,
+  dateTo: value.dateTo || value.date_to,
+  customerId: value.customerId || value.customer_id,
+  search: value.search,
+  limit: value.limit,
+  offset: value.offset,
+}));
+
+module.exports = {
+  createTransactionSchema,
+  transactionIdParamSchema,
+  listTransactionsQuery,
+};

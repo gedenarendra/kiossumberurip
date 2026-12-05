@@ -7,6 +7,7 @@ const validate = require('../middleware/validate');
 const {
   createTransactionSchema,
   transactionIdParamSchema,
+  listTransactionsQuery,
 } = require('../validators/transactionValidator');
 const transactionController = require('../controllers/transactionController');
 
@@ -22,10 +23,24 @@ router.post(
 );
 
 router.get(
+  '/',
+  requireRole('admin', 'cashier'),
+  validate({ query: listTransactionsQuery }),
+  transactionController.listTransactions
+);
+
+router.get(
   '/:transactionId/receipt',
   requireRole('admin', 'cashier'),
   validate({ params: transactionIdParamSchema }),
   transactionController.getReceipt
+);
+
+router.get(
+  '/:transactionId',
+  requireRole('admin', 'cashier'),
+  validate({ params: transactionIdParamSchema }),
+  transactionController.getTransaction
 );
 
 module.exports = router;
