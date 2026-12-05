@@ -10,11 +10,13 @@ const authRoutes = require('./auth.routes');
 const dashboardRoutes = require('./dashboard.routes');
 const productsRoutes = require('./products.routes');
 const discountRulesRoutes = require('./discountRules.routes');
+const discountsRoutes = require('./discounts.routes');
 const branchesRoutes = require('./branches.routes');
 const customersRoutes = require('./customers.routes');
 const categoriesRoutes = require('./categories.routes');
 const servicesRoutes = require('./services.routes');
 const inventoryRoutes = require('./inventory.routes');
+const transactionsRoutes = require('./transactions.routes');
 const {
   requireAuth,
   requireRole,
@@ -51,11 +53,13 @@ router.use('/auth', authRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/products', productsRoutes);
 router.use('/discount-rules', discountRulesRoutes);
+router.use('/discounts', discountsRoutes);
 router.use('/branches', branchesRoutes);
 router.use('/customers', customersRoutes);
 router.use('/categories', categoriesRoutes);
 router.use('/services', servicesRoutes);
 router.use('/inventory', inventoryRoutes);
+router.use('/transactions', transactionsRoutes);
 
 // Alias path sesuai kontrak DS (selain /dashboard/...).
 router.get(
