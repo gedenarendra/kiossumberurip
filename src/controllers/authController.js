@@ -1,4 +1,3 @@
-
 'use strict';
 
 const { success, error } = require('../utils/response');

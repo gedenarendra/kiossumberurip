@@ -70,6 +70,7 @@ async function listInventory(req, res, next) {
 
     const rows = await inventoryService.listInventory({
       branchId: scope.branchId,
+      productId: q.productId,
       search: q.search,
       lowStockOnly: q.lowStockOnly,
       limit: q.limit,

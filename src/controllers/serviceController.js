@@ -1,4 +1,3 @@
-
 'use strict';
 
 const productService = require('../services/productService');

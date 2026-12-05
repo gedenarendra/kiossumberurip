@@ -1,19 +1,25 @@
-# Dependencies
+# === Monorepo ===
 node_modules/
 
-# Environment variables
+# Salinan folder backend yang masih tertinggal di root (hapus manual setelah restrukturisasi)
+/data/
+/database/
+/scripts/
+/src/
+
+# Environment
 .env
 .env.*
-
 !.env.example
 
 # Logs
 logs/
 *.log
 
-# System files
+# System / IDE
 .DS_Store
 Thumbs.db
-
-# IDE
 .vscode/
+
+# Frontend build (jika belum ada di frontend/.gitignore)
+frontend/dist/

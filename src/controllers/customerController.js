@@ -1,4 +1,3 @@
-
 'use strict';
 
 const customerService = require('../services/customerService');

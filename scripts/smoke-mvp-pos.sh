@@ -36,3 +36,12 @@ AT=$(echo "$A" | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdi
 curl -s "$BASE/products/costs?limit=1" -H "Authorization: Bearer $AT" | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>{const j=JSON.parse(s);console.log('costs ok',j.success,'rows',j.data.length)})"
 curl -s -X PATCH "$BASE/auth/active-branch" -H "Authorization: Bearer $AT" -H 'Content-Type: application/json' -d '{"branchId":"BR02"}' | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>{const j=JSON.parse(s);console.log('patch BR02',j.success,(j.data.activeBranchId||j.data.user?.activeBranchId))})"
 curl -s "$BASE/transactions/$TXID" -H "Authorization: Bearer $AT" | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>{const j=JSON.parse(s);console.log('admin detail totalCost',j.data.totals.totalCost,'grossProfit',j.data.totals.grossProfit,'lineProfit',j.data.items[0]?.profit)})"
+
+echo '=== admin inventory productId ==='
+curl -s "$BASE/inventory?branchId=BR01&productId=ACC-0001" -H "Authorization: Bearer $AT" | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>{const j=JSON.parse(s);console.log('inventory ok',j.success,'rows',j.data.length,'product',j.data[0]&&j.data[0].productId)})"
+
+echo '=== admin restock drafts from recommendations (BR02) ==='
+curl -s -X POST "$BASE/restock-drafts/from-recommendations" -H "Authorization: Bearer $AT" -H 'Content-Type: application/json' -d '{"branchId":"BR02","statusRestock":["Habis"]}' | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>{const j=JSON.parse(s);console.log('from-rec ok',j.success,'created',j.data.created?.length,'skipped',j.data.skipped?.length)})"
+
+echo '=== kasir restock drafts 403 ==='
+curl -s -w '\nHTTP:%{http_code}\n' "$BASE/restock-drafts?limit=1" -H "Authorization: Bearer $KT" | tail -3

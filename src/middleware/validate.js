@@ -1,4 +1,3 @@
-
 'use strict';
 
 function validate(schemas) {

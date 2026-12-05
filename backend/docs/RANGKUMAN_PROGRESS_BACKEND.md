@@ -2,7 +2,7 @@
 
 **Proyek:** A26-CS188 (asisten proyek / Project Plan backend)  
 **Repositori:** `kios-sumber-urip-backend`  
-**Terakhir diperbarui:** 2026-12-05 (Asia/Jakarta) — MVP POS frontend-ready  
+**Terakhir diperbarui:** 2026-12-05 (Asia/Jakarta) — Tahap 10 restock draft + filter `productId` inventori  
 **Base URL API:** `http://localhost:3000/api/v1`
 
 Dokumen ini merangkum pekerjaan backend dari awal integrasi handoff Data Science hingga snapshot saat ini, disertai acuan kontrak data, handoff, dan Project Plan, serta rencana langkah sampai backend MVP siap integrasi frontend.
@@ -13,6 +13,7 @@ Dokumen ini merangkum pekerjaan backend dari awal integrasi handoff Data Science
 
 | Dokumen | Lokasi | Peran |
 |---------|--------|--------|
+| **Kontrak API backend → frontend** | `docs/KONTRAK_BACKEND_KE_FRONTEND.md` (repo ini) | Envelope, auth, endpoint MVP, alur kasir/dasbor, kode error untuk React |
 | **Kontrak data DS → fullstack** | `handoff/for_fullstack/KONTRAK_DATA_DS_KE_FULLSTACK.md` (paket DS) | Aturan seed, endpoint usulan, empat kebijakan wajib (modal, sintetis, keamanan, diskon/fee) |
 | **Manifest handoff** | `handoff/HANDOFF_MANIFEST.csv` | Daftar file, jumlah baris, dan tujuan tiap CSV/JSON |
 | **Kamus kolom** | `handoff/DATA_DICTIONARY_ALL.csv` | Nama kolom CSV ↔ PostgreSQL |
@@ -28,15 +29,15 @@ Dokumen ini merangkum pekerjaan backend dari awal integrasi handoff Data Science
 ### 2.1 Bootstrap & database (Tahap 1–3 Project Handoff)
 
 - Proyek **Express 5** + struktur modular: `src/routes`, `controllers`, `services`, `middleware`, `validators`, `utils`.
-- Skema PostgreSQL: `sql/001_init.sql` (users, branches, categories, customers, products, product_costs, inventory, transaksi historis, discount rules).
+- Skema PostgreSQL: `database/migrations/001_init.sql` (users, branches, categories, customers, products, product_costs, inventory, transaksi historis, discount rules).
 - Pool koneksi: `src/db/pool.js`; health check: `GET /api/v1/health` (menghitung baris `products`).
-- **Seed** dari `seed/data/` (sinkron dari `handoff/for_fullstack/seed/` via alur copy/sync): `npm run db:seed`.
+- **Seed** dari `data/seed/` (sinkron dari `handoff/for_fullstack/seed/` via alur copy/sync): `npm run db:seed`.
 - **Validasi** jumlah baris & integritas: `npm run db:validate` (target sesuai kontrak: 3 cabang, 446 produk, 1278 inventori, dll.).
 - Skrip: `npm run handoff:sync`, `npm run db:seed-users` (akun uji `kasir1` / `admin`).
 
 ### 2.2 Integrasi handoff & dasbor (Tahap 4, 10, 12 — sebagian)
 
-- Pembacaan `dashboard_data/` (CSV/JSON) untuk analitik DS.
+- Pembacaan `data/dashboard/` (CSV/JSON) untuk analitik DS.
 - Endpoint (role **admin** = hak “pemilik” interim):
   - `GET /api/v1/dashboard/summary`
   - `GET /api/v1/dashboard/restock-recommendations` **dan** alias `GET /api/v1/restock-recommendations`
@@ -49,7 +50,7 @@ Dokumen ini merangkum pekerjaan backend dari awal integrasi handoff Data Science
 - `POST /api/v1/auth/login` — JWT.
 - `GET /api/v1/auth/me`.
 - `PATCH /api/v1/auth/active-branch` — kasir **hanya** cabang `branch_id` yang ditugaskan; admin bebas cabang aktif.
-- Migrasi: `sql/002_user_active_branch.sql` → `npm run db:migrate`.
+- Migrasi: `database/migrations/002_user_active_branch.sql` → `npm run db:migrate`.
 
 **Uji yang disarankan (jika belum dicatat):** login kasir → PATCH cabang sendiri (200) → PATCH cabang lain (403 `BRANCH_NOT_ALLOWED`).
 
@@ -74,8 +75,8 @@ Dokumen ini merangkum pekerjaan backend dari awal integrasi handoff Data Science
 
 | Gejala | Penyebab | Perbaikan |
 |--------|----------|-----------|
-| `DB_ERROR` generik | Query memakai kolom/index yang tidak ada di DB lama | Migrasi `sql/003_products_list_columns.sql` (`npm run db:migrate:products`) |
-| `column p.category does not exist` | DB operasional memakai **`category_name`**, kode awal memakai `category` | `productService.js` diselaraskan ke `category_name`; mapping seed CSV `category` → `category_name`; `001_init.sql` untuk instal baru; opsional `sql/004_rename_products_category.sql` jika DB masih punya kolom lama `category` |
+| `DB_ERROR` generik | Query memakai kolom/index yang tidak ada di DB lama | Migrasi `database/migrations/003_products_list_columns.sql` (`npm run db:migrate:products`) |
+| `column p.category does not exist` | DB operasional memakai **`category_name`**, kode awal memakai `category` | `productService.js` diselaraskan ke `category_name`; mapping seed CSV `category` → `category_name`; `001_init.sql` untuk instal baru; opsional `database/migrations/004_rename_products_category.sql` jika DB masih punya kolom lama `category` |
 | `limit`/`offset` query | Joi tidak menstabilkan nilai ke service | Validator & controller diperketat |
 | Debug development | Pesan PG tersembunyi | `errorHandler`: di non-production, `message` berisi detail PG |
 
@@ -94,15 +95,15 @@ Legenda: **✓** selesai menurut kriteria / uji · **△** sebagian (kode atau u
 | 5 | Auth + cabang aktif | ✓ | Uji HTTP 2026-12-05: kasir PATCH BR01 ✓, BR02 **403**; admin lintas cabang ✓; PATCH mengembalikan **JWT baru** |
 | 6 | Master data | ✓ | Uji PowerShell 2026-12-05 lulus; kasir **403** `GET /products/costs` ✓ |
 | 7 | Mesin diskon | ✓ | `POST /api/v1/discounts/calculate` + `GET /discount-rules` |
-| 8 | Inventori | ✓ | `GET /api/v1/inventory` — scope cabang kasir/admin |
+| 8 | Inventori | ✓ | `GET /api/v1/inventory` — scope cabang kasir/admin; query `?productId=` eksak (Postman) |
 | 9 | Transaksi POS | ✓ | `POST /transactions` atomik + `GET /transactions` + `GET /:id` + receipt; riwayat termasuk seed historis per cabang |
-| 10 | Restock draft | ✗ | Baca rekomendasi ✓; endpoint draf pemesanan belum |
+| 10 | Restock draft | ✓ | CRUD draf di PostgreSQL (`restock_drafts`); `POST /restock-drafts/from-recommendations` dari CSV DS; admin only |
 | 11 | Proxy FastAPI (GenAI) | ✗ | — |
 | 12 | Dashboard / embed | △ | API summary/restock/forecast ✓; embed Streamlit / `stock_risk` endpoint opsional belum |
 | 13–14 | Integrasi FE / hardening | ✗ | — |
 | 15–16 | Uji & deploy | ✗ | — |
 
-**Tahap terendah untuk integrasi FE berikutnya:** **10** (restock draft / laporan habis), lalu **11–12** (GenAI & analitik opsional).
+**Tahap terendah untuk integrasi FE berikutnya:** **11–12** (GenAI & analitik opsional / `stock_risk`); laporan habis = `GET /inventory?lowStockOnly=true`.
 
 ---
 
@@ -119,7 +120,7 @@ Legenda: **✓** selesai menurut kriteria / uji · **△** sebagian (kode atau u
 
 ### 4.2 Urutan impor seed (kontrak)
 
-`branches` → `products` → `customers` → `inventory_current` → `transactions` → `transaction_details` → aturan diskon → `product_costs` — diimplementasi di `seed/import.js` (dengan mapping kolom, mis. `category` → `category_name`).
+`branches` → `products` → `customers` → `inventory_current` → `transactions` → `transaction_details` → aturan diskon → `product_costs` — diimplementasi di `scripts/db/import.js` (dengan mapping kolom, mis. `category` → `category_name`).
 
 ### 4.3 Endpoint usulan kontrak
 
@@ -149,7 +150,7 @@ Legenda: **✓** selesai menurut kriteria / uji · **△** sebagian (kode atau u
 
 - `GET /api/v1/branches`, `/categories`, `/customers`, `/products`, `/services`, `/discount-rules`
 - `GET /api/v1/products/costs` (**admin**)
-- `GET /api/v1/inventory` (kasir cabang aktif; admin opsional `?branchId=`)
+- `GET /api/v1/inventory` (kasir cabang aktif; admin opsional `?branchId=`; `?productId=` eksak)
 - `POST /api/v1/discounts/calculate`
 - `POST /api/v1/transactions`, `GET /api/v1/transactions`, `GET /api/v1/transactions/:transactionId`, `GET .../receipt`
 
@@ -158,9 +159,17 @@ Legenda: **✓** selesai menurut kriteria / uji · **△** sebagian (kode atau u
 - `GET /api/v1/dashboard/summary`, `/dashboard/restock-recommendations`, `/dashboard/demand-forecast`
 - `GET /api/v1/restock-recommendations`, `/demand-forecast` (alias)
 
+**Restock draft (admin, PostgreSQL `restock_drafts`)**
+
+- `GET /api/v1/restock-drafts` (`?branchId=`, `?status=`)
+- `POST /api/v1/restock-drafts` — body `{ branchId, productId, proposedQty }`
+- `POST /api/v1/restock-drafts/from-recommendations` — isi draf dari `restock_recommendation.csv` (filter `statusRestock` opsional)
+- `PATCH /api/v1/restock-drafts/:draftId` — ubah qty / status (`draft` → `approved`|`rejected`|`ordered`)
+- `DELETE /api/v1/restock-drafts/:draftId` — hanya status `draft`
+
 **Belum (tahap lanjutan)**
 
-- Proxy FastAPI / assistant, restock **draft** workflow, embed Streamlit, deploy produksi
+- Proxy FastAPI / assistant, embed Streamlit, endpoint `stock_risk_classification`, deploy produksi
 
 ### 5.1 Alur REST untuk frontend React (MVP kasir)
 
@@ -191,7 +200,8 @@ Legenda: **✓** selesai menurut kriteria / uji · **△** sebagian (kode atau u
 
 ### 6.2 Tahap 10 — Restock draft & laporan habis
 
-- Restock **draft** (bukan hanya baca CSV).
+- ✓ Restock **draft** di `restock_drafts` + endpoint `/restock-drafts` (uji `smoke-mvp-pos.sh` 2026-12-05).
+- Laporan habis: `GET /inventory?lowStockOnly=true` (+ paginasi).
 - Endpoint opsional `stock_risk_classification` jika FE butuh.
 - Embed / auth Streamlit (keputusan tim).
 
@@ -254,8 +264,6 @@ Invoke-RestMethod -Uri "http://localhost:3000/api/v1/services" -Headers $h
 
 ## 9. Prompt lanjut untuk sesi AI / developer berikutnya
 
-> Lanjutkan Backend Kios Sumber Urip (A26-CS188). Baca `RANGKUMAN_PROGRESS_BACKEND.md` (§5.1 alur React). MVP POS selesai — lanjut **Tahap 10** (restock draft) atau dukungan integrasi FE. Jalankan `bash scripts/smoke-mvp-pos.sh` setelah perubahan POS/RBAC.
+> Lanjutkan Backend Kios Sumber Urip (A26-CS188). Baca `docs/RANGKUMAN_PROGRESS_BACKEND.md` (§5.1 alur React). MVP POS selesai — lanjut **Tahap 10** (restock draft) atau dukungan integrasi FE. Jalankan `bash scripts/smoke-mvp-pos.sh` setelah perubahan POS/RBAC.
 
 ---
-
-*Dokumen living — perbarui §3 dan tanggal header setiap kali satu tahap dinyatakan selesai dengan bukti uji.*

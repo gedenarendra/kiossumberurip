@@ -22,6 +22,7 @@ function clampOffset(offset) {
  */
 async function listInventory({
   branchId = null,
+  productId = null,
   search,
   lowStockOnly = false,
   limit = 100,
@@ -38,7 +39,10 @@ async function listInventory({
     clauses.push(`i.branch_id = $${params.length}`);
   }
 
-  if (search) {
+  if (productId) {
+    params.push(productId);
+    clauses.push(`p.product_id = $${params.length}`);
+  } else if (search) {
     params.push(`%${search}%`);
     clauses.push(
       `(p.product_name ILIKE $${params.length} OR p.product_id ILIKE $${params.length})`

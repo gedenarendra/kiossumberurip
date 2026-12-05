@@ -1,4 +1,3 @@
-
 'use strict';
 
 const branchService = require('../services/branchService');

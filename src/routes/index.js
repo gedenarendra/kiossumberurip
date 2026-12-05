@@ -1,4 +1,3 @@
-
 'use strict';
 
 const { Router } = require('express');
@@ -17,6 +16,7 @@ const categoriesRoutes = require('./categories.routes');
 const servicesRoutes = require('./services.routes');
 const inventoryRoutes = require('./inventory.routes');
 const transactionsRoutes = require('./transactions.routes');
+const restockDraftsRoutes = require('./restock-drafts.routes');
 const {
   requireAuth,
   requireRole,
@@ -60,6 +60,7 @@ router.use('/categories', categoriesRoutes);
 router.use('/services', servicesRoutes);
 router.use('/inventory', inventoryRoutes);
 router.use('/transactions', transactionsRoutes);
+router.use('/restock-drafts', restockDraftsRoutes);
 
 // Alias path sesuai kontrak DS (selain /dashboard/...).
 router.get(

@@ -1,4 +1,3 @@
-
 'use strict';
 
 require('dotenv').config();
@@ -16,7 +15,7 @@ const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
 });
 
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = path.join(__dirname, '..', '..', 'data', 'seed');
 const BATCH = 500;
 
 // ==========================================

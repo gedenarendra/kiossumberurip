@@ -1,4 +1,3 @@
-
 'use strict';
 
 const path = require('path');
@@ -20,10 +19,10 @@ const env = {
   JWT_SECRET: process.env.JWT_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '8h',
 
-  /** Folder dashboard_data/ (hasil sync-handoff atau salinan manual). */
+  /** Folder data/dashboard/ (hasil handoff:sync atau salinan manual). */
   DASHBOARD_DATA_DIR:
     process.env.DASHBOARD_DATA_DIR ||
-    path.join(projectRoot, 'data', 'dashboard_data'),
+    path.join(projectRoot, 'data', 'dashboard'),
 
   /** Opsional: path ke for_fullstack untuk npm run handoff:sync */
   HANDOFF_FOR_FULLSTACK: process.env.HANDOFF_FOR_FULLSTACK || null,

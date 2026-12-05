@@ -12,7 +12,7 @@ function assertDashboardDir() {
 
   if (!fs.existsSync(dir)) {
     const err = new Error(
-      `Folder dashboard_data belum ada: ${dir}. Jalankan npm run handoff:sync`
+      `Folder data/dashboard belum ada: ${dir}. Jalankan npm run handoff:sync`
     );
     err.code = 'HANDOFF_DATA_MISSING';
     err.status = 503;

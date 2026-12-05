@@ -1,4 +1,3 @@
-
 'use strict';
 
 require('dotenv').config();
@@ -28,7 +27,7 @@ async function main() {
         if (!file) {
             throw new Error(
                 'Pemakaian: node scripts/run-migration.js <file.sql>\n' +
-                'Contoh: node scripts/run-migration.js migrations/001_add_discount_metadata.sql'
+                'Contoh: node scripts/run-migration.js database/migrations/005_add_discount_metadata.sql'
             );
         }
 

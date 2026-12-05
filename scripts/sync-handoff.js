@@ -2,9 +2,9 @@
 
 /**
  * Menyalin seed/ dan dashboard_data/ dari paket for_fullstack (tim DS)
- * ke dalam repo backend. Jalankan setelah ada pembaruan handoff.
+ * ke data/seed/ dan data/dashboard/ di repo ini. Jalankan setelah pembaruan handoff.
  *
- *   HANDOFF_FOR_FULLSTACK=".../handoff/for_fullstack" node scripts/sync-handoff.js
+ *   HANDOFF_FOR_FULLSTACK=".../handoff/for_fullstack" npm run handoff:sync
  */
 
 const fs = require('fs');
@@ -30,12 +30,12 @@ const sources = [
   {
     label: 'seed',
     from: path.join(handoffRoot, 'seed'),
-    to: path.join(projectRoot, 'seed', 'data'),
+    to: path.join(projectRoot, 'data', 'seed'),
   },
   {
-    label: 'dashboard_data',
+    label: 'dashboard',
     from: path.join(handoffRoot, 'dashboard_data'),
-    to: path.join(projectRoot, 'data', 'dashboard_data'),
+    to: path.join(projectRoot, 'data', 'dashboard'),
   },
 ];
 
@@ -71,7 +71,7 @@ function copyDir(from, to) {
     console.log(`[OK] ${label}: ${n} file -> ${to}`);
   }
 
-  console.log('\nSelesai. Lanjut: node seed/import.js && node seed/validate.js');
+  console.log('\nSelesai. Lanjut: npm run db:seed && npm run db:validate');
 })().catch((err) => {
   console.error('FATAL:', err.message);
   process.exitCode = 1;

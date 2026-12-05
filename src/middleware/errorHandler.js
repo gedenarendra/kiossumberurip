@@ -1,4 +1,3 @@
-
 'use strict';
 
 const env = require('../config/env');

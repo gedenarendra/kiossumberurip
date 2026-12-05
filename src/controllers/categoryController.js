@@ -1,4 +1,3 @@
-
 'use strict';
 
 const categoryService = require('../services/categoryService');
