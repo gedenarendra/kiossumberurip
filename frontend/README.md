@@ -1,63 +1,134 @@
-# Kios Sumber Urip — Frontend (React)
+# Kios Sumber Urip — Sistem Kasir (POS) & Inventaris Bengkel
 
-Folder ini untuk aplikasi React tim **Frontend**.
+Aplikasi web Point of Sale (POS), manajemen inventaris multi-cabang (3 cabang), draf restock pemasok, serta asisten chatbot lokal untuk operasional bengkel **Kios Sumber Urip**.
 
-## Kontrak API backend
+## Teknologi Utama
 
-Wajib baca sebelum integrasi:
+- **React 19** + **Vite**
+- **Tailwind CSS v4**
+- **React Router v7**
+- **Axios** (HTTP client & interceptor autentikasi)
+- **Lucide React** (ikon UI)
+- **Vitest** + **React Testing Library** (pengujian unit & integrasi)
 
-**[../backend/docs/KONTRAK_BACKEND_KE_FRONTEND.md](../backend/docs/KONTRAK_BACKEND_KE_FRONTEND.md)**
+## Menjalankan Proyek
 
-Ringkas: base URL lokal `http://localhost:3000/api/v1`, Bearer JWT, alur kasir §6, tangani **428** `ACTIVE_BRANCH_REQUIRED`.
-
-## Bootstrap disarankan (Vite + React)
-
-Jalankan dari folder `frontend/` (jangan timpa `README.md` ini tanpa backup):
-
-```powershell
-npm create vite@latest . -- --template react
+```bash
+# Install dependensi
 npm install
+
+# Jalankan mode pengembangan (pastikan VITE_USE_MOCK_API=true di .env untuk mode simulasi lokal)
+npm run dev
+
+# Jalankan seluruh test suite
+npm test
+
+# Jalankan test dalam mode watch
+npm run test:watch
+
+# Build produksi
+npm run build
 ```
 
-Atau inisialisasi di subfolder lalu pindahkan isinya ke `frontend/` — pastikan `package.json` berada di `frontend/`.
+## Struktur Folder
 
-## Environment
-
-Buat `.env.local`:
-
-```env
-VITE_API_BASE_URL=http://localhost:3000/api/v1
+```text
+kiosUrip/
+├── src/
+│   ├── App.jsx                          # Definisi routing utama dan guard akses peran (RBAC)
+│   ├── main.jsx                         # Entry point aplikasi React
+│   ├── index.css                        # Konfigurasi tema Tailwind CSS v4 & design tokens
+│   │
+│   ├── components/                      # Komponen UI terkelompok berdasarkan fokus
+│   │   ├── ChatbotWidget.jsx            # Panel asisten chatbot lokal mengambang
+│   │   ├── ReceiptModal.jsx             # Modal pratinjau & cetak ulang nota transaksi
+│   │   ├── common/                      # Komponen UI umum lintas halaman
+│   │   │   ├── EmptyState.jsx           # Tampilan status kosong yang konsisten
+│   │   │   ├── ErrorBoundary.jsx        # Penangkap error runtime React
+│   │   │   ├── PageHeader.jsx           # Header standar tiap halaman
+│   │   │   ├── PaginationBar.jsx        # Navigasi halaman tabel/daftar (limit 7 item)
+│   │   │   ├── ProtectedRoute.jsx       # Guard autentikasi & otorisasi berbasis role
+│   │   │   └── SearchInput.jsx          # Input pencarian standar
+│   │   ├── layout/                      # Kerangka utama (app shell) & navigasi
+│   │   │   ├── GuideModal.jsx           # Modal panduan singkat & tombol Reset Data Simulasi
+│   │   │   ├── Layout.jsx               # Sidebar, topbar, pemilih cabang aktif, & area konten
+│   │   │   └── SidebarNav.jsx           # Daftar tautan navigasi desktop & mobile
+│   │   ├── master/                      # Tab manajemen Master Data (Admin)
+│   │   │   ├── MasterBranchesTab.jsx    # CRUD & status aktif cabang
+│   │   │   ├── MasterCatalogTab.jsx     # CRUD katalog suku cadang & jasa
+│   │   │   ├── MasterCategoriesTab.jsx  # Tambah & toggle status kategori
+│   │   │   └── MasterDiscountTab.jsx    # Aturan diskon terpisah Suku Cadang & Jasa per tipe pelanggan
+│   │   └── pos/                         # Sub-komponen halaman Kasir (POS)
+│   │       ├── PosCartPanel.jsx         # Keranjang aktif, pemilih 4 tipe pelanggan, pembayaran, & checkout
+│   │       └── PosCatalogPanel.jsx      # Pencarian, filter kategori, grid item, & paginasi katalog POS
+│   │
+│   ├── context/                         # Manajemen state global & persistensi storage
+│   │   ├── auth/
+│   │   │   ├── AuthContext.jsx          # State sesi login, user, dan manajemen cabang aktif
+│   │   │   └── authStorage.js           # Helper baca/tulis/hapus sesi & cabang di localStorage
+│   │   ├── store/
+│   │   │   ├── StoreContext.jsx         # State global katalog, stok, transaksi, restock, POS, & chat
+│   │   │   └── storeStorage.js          # Helper persistensi data simulasi & kunci localStorage
+│   │   └── toast/
+│   │       ├── ToastContext.jsx         # State & API notifikasi toast (useToast)
+│   │       └── ToastList.jsx            # Tampilan UI daftar notifikasi toast
+│   │
+│   ├── data/                            # Konstanta konfigurasi & data awal simulasi
+│   │   ├── appConfig.js                 # Rute navigasi, metode bayar, tipe & batas diskon pelanggan
+│   │   └── mockData.js                  # Data awal cabang, user demo, katalog, transaksi, & draf restock
+│   │
+│   ├── hooks/                           # Logika bisnis murni & custom hook UI terkelompok per domain
+│   │   ├── auth/
+│   │   │   ├── authService.js           # Autentikasi mock/API, logout, & pindah cabang aktif
+│   │   │   └── sessionHelpers.js        # Sanitasi sesi tersimpan, cabang default, & menu per role
+│   │   ├── catalog/
+│   │   │   ├── categoryBranchHooks.js   # CRUD kategori & cabang operasional
+│   │   │   ├── discountHooks.js         # Validasi aturan & batas diskon per tipe pelanggan
+│   │   │   ├── itemHooks.js             # Normalisasi & CRUD item katalog
+│   │   │   └── stockHooks.js            # Status risiko stok, filter inventaris, & penyesuaian stok
+│   │   ├── chatbot/
+│   │   │   └── chatbotHooks.js          # Generator balasan asisten lokal & pembatasan akses RBAC
+│   │   ├── restock/
+│   │   │   └── restockHooks.js          # Pembuatan & pembaruan status draf restock pemasok
+│   │   ├── transaction/
+│   │   │   ├── cartHooks.js             # Filter katalog POS, keranjang, & kalkulasi diskon/total
+│   │   │   ├── dashboardHooks.js        # Ringkasan omzet, rata-rata nota, & breakdown 3 cabang
+│   │   │   └── transactionService.js    # Filter nota, proses transaksi, & pembatalan + pulih stok
+│   │   └── ui/
+│   │       └── usePagination.js         # Custom hook paginasi client-side untuk tabel & daftar
+│   │
+│   ├── lib/                             # Utilitas teknis & konfigurasi HTTP client
+│   │   ├── api.js                       # Instance Axios, token header, & handler 401 Unauthorized
+│   │   └── utils.js                     # Helper className (cn), formatRupiah, & badge risiko stok
+│   │
+│   └── pages/                           # Halaman utama per rute aplikasi
+│       ├── AdminDashboardPage.jsx       # Dasbor analitik omzet & stok per cabang (Admin)
+│       ├── AdminInventoryPage.jsx       # Pemantauan & penyesuaian stok fisik 3 cabang (Admin)
+│       ├── AdminMasterPage.jsx          # Halaman tab Master Data (Admin)
+│       ├── AdminRestockPage.jsx         # Pengajuan & penerimaan draf restock pemasok (Admin)
+│       ├── LoginPage.jsx                # Halaman masuk & pengisian akun demo
+│       ├── PosPage.jsx                  # Halaman kasir transaksi POS
+│       └── TransactionsPage.jsx         # Riwayat nota, cetak ulang, & pembatalan transaksi (Admin)
+│
+└── testing/                             # Suite pengujian unit, integrasi, & keamanan
+    ├── setup.js                         # Setup global Vitest & cleanup jsdom/localStorage
+    ├── testUtils.jsx                    # Helper renderApp & seedSession untuk pengujian
+    ├── hooks.test.js                    # Unit test fungsi logika bisnis di src/hooks/
+    ├── auth.test.jsx                    # Pengujian login, logout, & RBAC rute
+    ├── pos.test.jsx                     # Pengujian alur kasir POS, diskon pelanggan, & stok
+    ├── transactions.test.jsx            # Pengujian riwayat nota, filter, & pembatalan transaksi
+    ├── admin-dashboard.test.jsx         # Pengujian metrik dasbor analitik admin
+    ├── admin-inventory.test.jsx         # Pengujian filter risiko stok & paginasi inventaris
+    ├── admin-master.test.jsx            # Pengujian CRUD master data, aturan diskon, & paginasi
+    ├── admin-restock.test.jsx           # Pengujian pembuatan & penerimaan draf restock
+    ├── chatbot.test.jsx                 # Pengujian asisten chatbot, RBAC omzet, & persistensi chat
+    └── security-validation.test.jsx     # Pengujian XSS, SQL injection, storage tampering, & ErrorBoundary
 ```
 
-Contoh pemanggilan:
+## Prinsip Pemisahan Tanggung Jawab (*Separation of Concerns*)
 
-```javascript
-const base = import.meta.env.VITE_API_BASE_URL;
-const res = await fetch(`${base}/auth/login`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ username, password }),
-});
-```
-
-## CORS
-
-Backend default mengizinkan `http://localhost:5173`. Untuk preview port lain, minta backend menambah origin di env `CORS_ORIGINS`.
-
-## Akun uji (backend seed)
-
-| User | Password | Role |
-|------|----------|------|
-| `kasir1` | `Kasir123!` | Kasir (BR01) |
-| `admin` | `Admin123!` | Admin / pemilik |
-
-## Scope MVP integrasi (paralel, tanpa tunggu GenAI)
-
-- Login, pilih cabang (`PATCH /auth/active-branch` + simpan token baru)
-- Katalog produk & jasa, pelanggan, preview diskon, bayar, nota
-- Riwayat transaksi dengan `meta.total` untuk paginasi
-- (Admin) dasbor baca-only + restock draft — lihat kontrak §7
-
-## Yang belum di backend
-
-GenAI proxy, refund transaksi, update stok dari restock draft — jangan diandalkan di UI v1 (kontrak §10).
+- **`pages/`**: Mengatur komposisi halaman dan rute tanpa menyimpan detail UI berulang.
+- **`components/`**: Komponen UI murni yang dikelompokkan berdasarkan domain (`common`, `layout`, `master`, `pos`).
+- **`context/`**: Menyimpan state global React dan terpisah dari helper `localStorage` (`*Storage.js`) serta tampilan toast (`ToastList.jsx`).
+- **`hooks/`**: Menampung aturan bisnis dan perhitungan domain secara terisolasi agar mudah diuji langsung lewat unit test.
+- **`data/`**: Menyimpan seluruh konfigurasi statis dan mock data awal di satu tempat.

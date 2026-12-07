@@ -1,7 +1,34 @@
-# Vite / React
-dist
-node_modules
+# Dependencies
+node_modules/
+
+# Build & cache
+dist/
+dist-ssr/
+build/
+.vite/
+*.local
+
+# Environment variables
+.env
 .env.local
 .env.*.local
+!.env.example
+
+# Testing & coverage
+coverage/
+
+# Logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor & OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
 .DS_Store
+Thumbs.db
+*.swp
+*.swo

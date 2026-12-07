@@ -1,0 +1,265 @@
+import { useState } from 'react';
+import { ClipboardPlus, Check } from 'lucide-react';
+import { Layout } from '@/components/layout/Layout';
+import { PageHeader } from '@/components/common/PageHeader';
+import { EmptyState } from '@/components/common/EmptyState';
+import { PaginationBar } from '@/components/common/PaginationBar';
+import { usePagination } from '@/hooks/ui/usePagination';
+import { useAuth } from '@/context/auth/AuthContext';
+import { useStore } from '@/context/store/StoreContext';
+import { useToast } from '@/context/toast/ToastContext';
+import { RESTOCK_STATUS_STYLES } from '@/data/appConfig';
+import { cn } from '@/lib/utils';
+
+const ITEMS_PER_PAGE = 7;
+
+export function AdminRestockPage() {
+  const { branches } = useAuth();
+  const { items, restockDrafts, createRestockDraft, updateRestockStatus } = useStore();
+  const toast = useToast();
+
+  const spareparts = items.filter((i) => i.category !== 'Jasa');
+
+  const [branchId, setBranchId] = useState(String(branches[0]?.id || 1));
+  const [itemId, setItemId] = useState(spareparts[0]?.id || '');
+  const [qty, setQty] = useState('10');
+  const [supplier, setSupplier] = useState('');
+  const [note, setNote] = useState('');
+
+  const {
+    currentPage,
+    setPage,
+    resetPage,
+    paginatedItems: paginatedDrafts,
+  } = usePagination(restockDrafts, ITEMS_PER_PAGE);
+
+  const handleCreate = (e) => {
+    e.preventDefault();
+    try {
+      const created = createRestockDraft(
+        {
+          branchId: Number(branchId),
+          itemId,
+          qty: Number(qty),
+          supplier,
+          note,
+        },
+        branches
+      );
+      toast.success(`Draf restock ${created.itemName} untuk ${created.branchName} dibuat.`);
+      setSupplier('');
+      setNote('');
+      resetPage();
+    } catch (err) {
+      toast.error(err?.message || 'Gagal membuat draf restock.');
+    }
+  };
+
+  const handleAdvanceStatus = (draft, nextStatus) => {
+    updateRestockStatus(draft.id, nextStatus);
+    if (nextStatus === 'Diterima') {
+      toast.success(`Stok ${draft.itemName} (+${draft.qty}) ditambahkan ke ${draft.branchName}.`);
+    } else {
+      toast.info(`Status restock ${draft.sku} diubah menjadi ${nextStatus}.`);
+    }
+  };
+
+  return (
+    <Layout>
+      <div className="space-y-6">
+        <PageHeader
+          title="Draf Restock Pemasok"
+          description='Ajukan pengadaan suku cadang ke pemasok. Menandai "Diterima" otomatis menambah stok cabang terkait.'
+        />
+
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Create Draft Form */}
+          <form
+            onSubmit={handleCreate}
+            className="h-fit space-y-3.5 rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-sm lg:col-span-4"
+          >
+            <h2 className="font-headline text-base font-bold text-light-on-surface">
+              Buat Pengajuan Baru
+            </h2>
+
+            <div>
+              <label
+                htmlFor="restock-branch"
+                className="block text-xs font-semibold text-light-on-surface"
+              >
+                Cabang Tujuan
+              </label>
+              <select
+                id="restock-branch"
+                value={branchId}
+                onChange={(e) => setBranchId(e.target.value)}
+                className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm focus:border-light-primary focus:outline-none"
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={String(b.id)}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="restock-item"
+                className="block text-xs font-semibold text-light-on-surface"
+              >
+                Suku Cadang
+              </label>
+              <select
+                id="restock-item"
+                value={itemId}
+                onChange={(e) => setItemId(e.target.value)}
+                className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm focus:border-light-primary focus:outline-none"
+              >
+                {spareparts.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.sku} - {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="restock-qty"
+                className="block text-xs font-semibold text-light-on-surface"
+              >
+                Jumlah Pengadaan
+              </label>
+              <input
+                id="restock-qty"
+                type="number"
+                min="1"
+                value={qty}
+                onChange={(e) => setQty(e.target.value)}
+                className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm tabular-nums focus:border-light-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="restock-supplier"
+                className="block text-xs font-semibold text-light-on-surface"
+              >
+                Nama Pemasok
+              </label>
+              <input
+                id="restock-supplier"
+                type="text"
+                value={supplier}
+                onChange={(e) => setSupplier(e.target.value)}
+                placeholder="Contoh: PT Astra Otoparts Denpasar"
+                className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm focus:border-light-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="restock-note"
+                className="block text-xs font-semibold text-light-on-surface"
+              >
+                Catatan (Opsional)
+              </label>
+              <textarea
+                id="restock-note"
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Keterangan tambahan untuk gudang..."
+                className="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-2 text-sm focus:border-light-primary focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container"
+            >
+              <ClipboardPlus className="h-4 w-4" aria-hidden="true" />
+              <span>Simpan Draf Restock</span>
+            </button>
+          </form>
+
+          {/* Draft List */}
+          <div className="space-y-3 lg:col-span-8">
+            {restockDrafts.length === 0 ? (
+              <EmptyState
+                className="p-10"
+                title="Belum ada draf restock."
+                description="Gunakan formulir di sebelah kiri untuk membuat pengajuan pengadaan baru."
+              />
+            ) : (
+              <>
+                {paginatedDrafts.map((draft) => (
+                <article
+                  key={draft.id}
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-sm sm:flex-row sm:items-center"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+                          RESTOCK_STATUS_STYLES[draft.status] || RESTOCK_STATUS_STYLES.Draft
+                        )}
+                      >
+                        {draft.status}
+                      </span>
+                      <span className="font-mono text-[11px] text-light-outline">{draft.sku}</span>
+                      <span className="text-xs font-medium text-light-on-surface-variant">
+                        {draft.branchName}
+                      </span>
+                    </div>
+                    <h3 className="font-headline text-sm font-bold text-light-on-surface">
+                      {draft.itemName} ({draft.qty} unit)
+                    </h3>
+                    <p className="text-xs text-light-on-surface-variant">
+                      Pemasok: {draft.supplier}
+                    </p>
+                    {draft.note && <p className="text-xs text-light-outline">Catatan: {draft.note}</p>}
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    {draft.status === 'Draft' && (
+                      <button
+                        type="button"
+                        onClick={() => handleAdvanceStatus(draft, 'Diajukan')}
+                        className="min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
+                      >
+                        Ajukan ke Pemasok
+                      </button>
+                    )}
+                    {draft.status !== 'Diterima' && (
+                      <button
+                        type="button"
+                        onClick={() => handleAdvanceStatus(draft, 'Diterima')}
+                        className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Tandai Diterima</span>
+                      </button>
+                    )}
+                  </div>
+                </article>
+                ))}
+                <PaginationBar
+                  totalItems={restockDrafts.length}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                  currentPage={currentPage}
+                  onPageChange={setPage}
+                  itemLabel="draf restock"
+                  ariaLabel="Navigasi halaman draf restock"
+                  className="rounded-2xl border shadow-sm"
+                />
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </Layout>
+  );
+}

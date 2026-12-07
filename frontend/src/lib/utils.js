@@ -1,0 +1,44 @@
+import { clsx } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+/**
+ * Merge Tailwind CSS classes safely.
+ */
+export function cn(...inputs) {
+  return twMerge(clsx(inputs));
+}
+
+/**
+ * Format integer Rupiah amount into Indonesian currency string.
+ * Guards against non-numeric or negative inputs.
+ */
+export function formatRupiah(amount) {
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return "Rp0";
+  const rounded = Math.round(num);
+  const sign = rounded < 0 ? "-" : "";
+  return `${sign}Rp${Math.abs(rounded).toLocaleString("id-ID")}`;
+}
+
+/**
+ * Validate positive integer quantity for POS items and restock drafts.
+ */
+export function isPositiveInteger(value) {
+  return Number.isInteger(value) && value > 0;
+}
+
+/**
+ * Map stock risk status to consistent Tailwind badge classes.
+ */
+export function getStockRiskBadgeClass(riskStatus) {
+  switch (String(riskStatus || "").toLowerCase()) {
+    case "kritis":
+    case "danger":
+      return "bg-red-50 text-red-700 border-red-200";
+    case "waspada":
+      return "bg-amber-50 text-amber-700 border-amber-200";
+    case "aman":
+    default:
+      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  }
+}
