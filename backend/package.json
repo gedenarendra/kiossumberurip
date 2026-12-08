@@ -10,6 +10,7 @@
     "db:seed": "node scripts/db/import.js",
     "db:validate": "node scripts/db/validate.js",
     "db:seed-users": "node scripts/seed-users.js",
+    "db:migrate:all": "node scripts/db/migrate-all.js",
     "db:init": "node scripts/run-sql-file.js database/migrations/001_init.sql",
     "db:migrate": "node scripts/run-sql-file.js database/migrations/002_user_active_branch.sql",
     "db:migrate:products": "node scripts/run-sql-file.js database/migrations/003_products_list_columns.sql",

@@ -9,6 +9,64 @@ Repositori tunggal untuk tim backend dan frontend.
 | [`backend/`](backend/) | Backend | Express 5 + PostgreSQL — POS, inventori, dasbor DS, restock draft |
 | [`frontend/`](frontend/) | Frontend | React (Vite) — halaman kasir, dasbor pemilik |
 
+## Struktur repositori
+
+Urutan mengikuti **Explorer VS Code** (folder alfabetis, lalu file alfabetis).
+
+```text
+kiossumberurip/
+├── backend/                  # ← Tim Backend — sumber aktif API
+│   ├── data/
+│   │   ├── dashboard/        # Artefak analitik DS (JSON/CSV)
+│   │   ├── fixtures/
+│   │   └── seed/             # CSV master & historis
+│   ├── database/
+│   │   └── migrations/       # SQL skema & evolusi DB
+│   ├── docs/
+│   │   ├── KONTRAK_BACKEND_KE_FRONTEND.md
+│   │   └── RANGKUMAN_PROGRESS_BACKEND.md
+│   ├── scripts/
+│   │   ├── db/                 # import.js, validate.js
+│   │   ├── smoke-mvp-pos.sh
+│   │   └── sync-handoff.js
+│   ├── src/
+│   │   ├── config/             # env.js (DATABASE_URL, JWT, CORS)
+│   │   ├── controllers/
+│   │   ├── db/                 # pool.js
+│   │   ├── middleware/         # auth, validate, errorHandler
+│   │   ├── routes/             # index.js + *.routes.js
+│   │   ├── services/
+│   │   ├── utils/              # response envelope, syntheticMeta
+│   │   ├── validators/         # skema Joi
+│   │   ├── app.js              # Express, CORS, mount /api/v1
+│   │   └── server.js           # entry point
+│   ├── package-lock.json
+│   ├── package.json
+│   └── README.md
+├── data/                     # ⚠ salinan lama di root (hapus) — pakai backend/data/
+├── database/                 # ⚠ salinan lama di root (hapus) — pakai backend/database/
+├── frontend/                 # ← Tim Frontend (React)
+│   ├── .gitignore
+│   └── README.md             # (nanti: package.json, src/, public/, …)
+├── scripts/                  # ⚠ salinan lama di root (hapus) — pakai backend/scripts/
+├── src/                      # ⚠ salinan lama di root (hapus) — pakai backend/src/
+├── .gitignore
+├── package.json              # skrip root: dev:backend, smoke:backend
+└── README.md                 # panduan monorepo (file ini)
+```
+
+Di mesin yang sudah dibersihkan, baris `data/`, `database/`, `scripts/`, dan `src/` di **akar** tidak muncul lagi — hanya `backend/` dan `frontend/` + file root.
+
+### Peran folder utama
+
+| Path | Fungsi |
+|------|--------|
+| `backend/src/routes` + `controllers` + `services` | Lapisan HTTP → bisnis → DB / file handoff |
+| `backend/data/seed` | Sumber kebenaran master data saat `scripts/db/import.js` |
+| `backend/data/dashboard` | File baca-only untuk endpoint dasbor pemilik |
+| `backend/docs/KONTRAK_…` | Kontrak integrasi untuk React (auth, error, contoh JSON) |
+| `frontend/` | Satu-satunya lokasi kode UI; jangan taruh React di root atau `backend/` |
+
 ## Mulai cepat — backend
 
 ```powershell

@@ -46,21 +46,26 @@ const TABLE_COLUMN_MAP = {
     category: 'category_name',
   },
   categories: {
-    'category':               'category_name',
-    'batas_standar_min_pct':  'standard_discount_min_pct',
-    'batas_standar_maks_pct': 'standard_discount_max_pct',
-    'sumber_aturan':          'discount_rule_source',
-    'catatan':                'notes',
+    category: 'category_name',
+    batas_standar_min_pct: 'standard_discount_min_pct',
+    batas_standar_maks_pct: 'standard_discount_max_pct',
+    sumber_aturan: 'discount_rule_source',
+    catatan: 'note',
   },
   discount_rules: {
-    'mode_diskon':            'mode',
-    'default_pct_dari_batas': 'default_pct_of_limit',
-    'maks_pct_dari_batas':    'max_pct_of_limit',
-    'pemakaian_batas_pct':    'limit_usage_pct',
-    'status_aturan':          'rule_status',
+    mode_diskon: 'mode',
+    default_pct_dari_batas: 'default_pct_of_limit',
+    maks_pct_dari_batas: 'max_pct_of_limit',
+    pemakaian_batas_pct: 'limit_usage_pct',
+    baris_berdiskon_pct: 'discounted_lines_pct',
+    status_aturan: 'rule_status',
+    catatan: 'note',
+  },
+  transaction_details: {
+    discount_percentage_applied: 'discount_pct_applied',
   },
   transactions: {
-    'customer_type':          'customer_type_snapshot',
+    customer_type: 'customer_type_snapshot',
   },
 };
 
