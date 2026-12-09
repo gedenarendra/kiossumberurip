@@ -1,8 +1,8 @@
 'use strict';
 
 const Joi = require('joi');
+const { branchIdInput, branchIdOptional } = require('./branchSchema');
 
-const branchIdField = Joi.string().trim().valid('BR01', 'BR02', 'BR03');
 const productIdField = Joi.string().trim().max(10);
 const draftStatusField = Joi.string()
   .valid('draft', 'approved', 'rejected', 'ordered');
@@ -11,8 +11,8 @@ const limitField = Joi.number().integer().min(1).max(500).default(100);
 const offsetField = Joi.number().integer().min(0).default(0);
 
 const listRestockDraftsQuery = Joi.object({
-  branchId: branchIdField.optional(),
-  branch_id: branchIdField.optional(),
+  branchId: branchIdOptional,
+  branch_id: branchIdOptional,
   status: draftStatusField.optional(),
   limit: limitField,
   offset: offsetField,
@@ -22,21 +22,23 @@ const listRestockDraftsQuery = Joi.object({
 }));
 
 const createRestockDraftBody = Joi.object({
-  branchId: branchIdField.required(),
-  branch_id: branchIdField.optional(),
+  branchId: branchIdInput.optional(),
+  branch_id: branchIdInput.optional(),
   productId: productIdField.required(),
   product_id: productIdField.optional(),
   proposedQty: Joi.number().integer().min(1).max(99999).required(),
   proposed_qty: Joi.number().integer().min(1).max(99999).optional(),
-}).custom((value) => ({
-  branchId: value.branchId || value.branch_id,
-  productId: value.productId || value.product_id,
-  proposedQty: value.proposedQty ?? value.proposed_qty,
-}));
+})
+  .or('branchId', 'branch_id')
+  .custom((value) => ({
+    branchId: value.branchId || value.branch_id,
+    productId: value.productId || value.product_id,
+    proposedQty: value.proposedQty ?? value.proposed_qty,
+  }));
 
 const fromRecommendationsBody = Joi.object({
-  branchId: branchIdField.required(),
-  branch_id: branchIdField.optional(),
+  branchId: branchIdInput.optional(),
+  branch_id: branchIdInput.optional(),
   statusRestock: Joi.array()
     .items(Joi.string().trim().max(50))
     .min(1)
@@ -47,12 +49,14 @@ const fromRecommendationsBody = Joi.object({
     .optional(),
   skipExisting: Joi.boolean().default(true),
   skip_existing: Joi.boolean().optional(),
-}).custom((value) => ({
-  branchId: value.branchId || value.branch_id,
-  statusRestock: value.statusRestock || value.status_restock,
-  skipExisting:
-    value.skipExisting !== false && value.skip_existing !== false,
-}));
+})
+  .or('branchId', 'branch_id')
+  .custom((value) => ({
+    branchId: value.branchId || value.branch_id,
+    statusRestock: value.statusRestock || value.status_restock,
+    skipExisting:
+      value.skipExisting !== false && value.skip_existing !== false,
+  }));
 
 const updateRestockDraftBody = Joi.object({
   proposedQty: Joi.number().integer().min(1).max(99999).optional(),

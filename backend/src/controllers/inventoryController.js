@@ -3,18 +3,18 @@
 const inventoryService = require('../services/inventoryService');
 const { success, error } = require('../utils/response');
 const { syntheticMeta } = require('../utils/syntheticMeta');
-
-const BRANCH_IDS = new Set(['BR01', 'BR02', 'BR03']);
+const {
+  BRANCH_IDS,
+  normalizeBranchId,
+  enrichBranchFields,
+} = require('../utils/branchCompat');
 
 function resolveBranchScope(user, queryBranchId) {
-  const branchFromQuery =
-    queryBranchId !== undefined && queryBranchId !== null && queryBranchId !== ''
-      ? queryBranchId
-      : null;
+  const branchFromQuery = normalizeBranchId(queryBranchId);
 
   if (user.role === 'cashier') {
-    const activeBranchId = user.activeBranchId || null;
-    const homeBranchId = user.branchId || null;
+    const activeBranchId = normalizeBranchId(user.activeBranchId);
+    const homeBranchId = normalizeBranchId(user.branchId);
 
     if (!activeBranchId && !homeBranchId) {
       return {
@@ -71,16 +71,22 @@ async function listInventory(req, res, next) {
     const rows = await inventoryService.listInventory({
       branchId: scope.branchId,
       productId: q.productId,
+      category: q.category,
       search: q.search,
       lowStockOnly: q.lowStockOnly,
       limit: q.limit,
       offset: q.offset,
     });
 
+    const branchMeta = scope.branchId
+      ? enrichBranchFields(scope.branchId)
+      : { branchId: null, branchNumericId: null };
+
     return success(res, rows, {
       meta: syntheticMeta({
         count: rows.length,
-        branchId: scope.branchId,
+        branchId: branchMeta.branchId,
+        branchNumericId: branchMeta.branchNumericId,
         scope: scope.branchId ? 'single_branch' : 'all_branches',
       }),
     });

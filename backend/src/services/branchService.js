@@ -1,6 +1,7 @@
 'use strict';
 
 const pool = require('../db/pool');
+const { enrichBranchFields } = require('../utils/branchCompat');
 
 async function listBranches() {
   const { rows } = await pool.query(
@@ -16,8 +17,7 @@ async function listBranches() {
   );
 
   return rows.map((row) => ({
-    branchId: row.branch_id,
-    branch_id: row.branch_id,
+    ...enrichBranchFields(row.branch_id),
     branch_name: row.branch_name,
     address: row.address,
     phone: row.phone,

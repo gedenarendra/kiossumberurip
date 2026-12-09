@@ -3,18 +3,14 @@
 const transactionService = require('../services/transactionService');
 const { success, error } = require('../utils/response');
 const { syntheticMeta } = require('../utils/syntheticMeta');
-
-const BRANCH_IDS = new Set(['BR01', 'BR02', 'BR03']);
+const { BRANCH_IDS, normalizeBranchId } = require('../utils/branchCompat');
 
 function resolveBranchScope(user, queryBranchId, type = 'read') {
-  const branchFromQuery =
-    queryBranchId !== undefined && queryBranchId !== null && queryBranchId !== ''
-      ? queryBranchId
-      : null;
+  const branchFromQuery = normalizeBranchId(queryBranchId);
 
   if (user.role === 'cashier') {
-    const activeBranchId = user.activeBranchId || null;
-    const homeBranchId = user.branchId || null;
+    const activeBranchId = normalizeBranchId(user.activeBranchId);
+    const homeBranchId = normalizeBranchId(user.branchId);
 
     if (!activeBranchId && !homeBranchId) {
       return {
@@ -59,14 +55,11 @@ function resolveBranchScope(user, queryBranchId, type = 'read') {
 }
 
 function resolveBranchForTransaction(user, bodyBranchId) {
-  const requested =
-    bodyBranchId !== undefined && bodyBranchId !== null && bodyBranchId !== ''
-      ? bodyBranchId
-      : null;
+  const requested = normalizeBranchId(bodyBranchId);
 
   if (user.role === 'cashier') {
-    const activeBranchId = user.activeBranchId || null;
-    const homeBranchId = user.branchId || null;
+    const activeBranchId = normalizeBranchId(user.activeBranchId);
+    const homeBranchId = normalizeBranchId(user.branchId);
 
     if (!activeBranchId && !homeBranchId) {
       return {
@@ -92,7 +85,10 @@ function resolveBranchForTransaction(user, bodyBranchId) {
     return { ok: true, branchId: effectiveBranch };
   }
 
-  const branchId = requested || user.activeBranchId || user.branchId;
+  const branchId =
+    requested ||
+    normalizeBranchId(user.activeBranchId) ||
+    normalizeBranchId(user.branchId);
 
   if (!branchId) {
     return {
@@ -117,7 +113,11 @@ function resolveBranchForTransaction(user, bodyBranchId) {
 
 function receiptBranchScope(user) {
   if (user.role === 'cashier') {
-    return user.activeBranchId || user.branchId || null;
+    return (
+      normalizeBranchId(user.activeBranchId) ||
+      normalizeBranchId(user.branchId) ||
+      null
+    );
   }
   return null;
 }
@@ -201,7 +201,9 @@ async function getTransaction(req, res, next) {
     const { transactionId } = req.params;
     const branchScope =
       req.user.role === 'cashier'
-        ? req.user.activeBranchId || req.user.branchId || null
+        ? normalizeBranchId(req.user.activeBranchId) ||
+          normalizeBranchId(req.user.branchId) ||
+          null
         : null;
 
     const detail = await transactionService.getTransactionById(transactionId, {

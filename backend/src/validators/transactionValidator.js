@@ -1,6 +1,7 @@
 'use strict';
 
 const Joi = require('joi');
+const { branchIdOptional } = require('./branchSchema');
 
 const customerTypeField = Joi.string()
   .valid(
@@ -12,8 +13,6 @@ const customerTypeField = Joi.string()
     'partner'
   )
   .optional();
-
-const branchIdField = Joi.string().valid('BR01', 'BR02', 'BR03').optional();
 
 const cartItemSchema = Joi.object({
   productId: Joi.string().trim().max(10).required(),
@@ -34,8 +33,8 @@ const createTransactionSchema = Joi.object({
   customer_type: customerTypeField,
   customerId: Joi.string().trim().max(10).optional(),
   customer_id: Joi.string().trim().max(10).optional(),
-  branchId: branchIdField,
-  branch_id: branchIdField,
+  branchId: branchIdOptional,
+  branch_id: branchIdOptional,
   items: Joi.array().items(cartItemSchema).min(1).max(200).required(),
   paymentMethod: Joi.string().valid('cash', 'qris', 'transfer').required(),
   payment_method: Joi.string().valid('cash', 'qris', 'transfer').optional(),
@@ -62,8 +61,8 @@ const isoDateField = Joi.string()
   .optional();
 
 const listTransactionsQuery = Joi.object({
-  branchId: Joi.string().valid('BR01', 'BR02', 'BR03').optional(),
-  branch_id: Joi.string().valid('BR01', 'BR02', 'BR03').optional(),
+  branchId: branchIdOptional,
+  branch_id: branchIdOptional,
   dateFrom: isoDateField,
   date_from: isoDateField,
   dateTo: isoDateField,

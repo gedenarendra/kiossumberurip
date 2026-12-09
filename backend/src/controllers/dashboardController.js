@@ -1,6 +1,7 @@
 'use strict';
 
 const handoffData = require('../services/handoffDataService');
+const { normalizeBranchId } = require('../utils/branchCompat');
 const { success } = require('../utils/response');
 const { syntheticMeta } = require('../utils/syntheticMeta');
 
@@ -21,7 +22,9 @@ async function getSummary(req, res, next) {
 
 async function getRestockRecommendations(req, res, next) {
   try {
-    const branchId = req.query.branch_id || req.query.branchId;
+    const branchId = normalizeBranchId(
+      req.query.branch_id || req.query.branchId
+    );
 
     const rows = handoffData.getRestockRecommendations({
       branchId,

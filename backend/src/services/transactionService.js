@@ -4,7 +4,7 @@ const pool = require('../db/pool');
 const discountCalculateService = require('./discountCalculateService');
 
 const SERVICE_CATEGORY = 'Jasa servis';
-const BRANCH_IDS = new Set(['BR01', 'BR02', 'BR03']);
+const { BRANCH_IDS } = require('../utils/branchCompat');
 
 function roundMoney(value) {
   return Math.round(Number(value) || 0);

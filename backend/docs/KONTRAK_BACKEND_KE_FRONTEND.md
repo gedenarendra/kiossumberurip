@@ -90,6 +90,7 @@ Kasir **boleh** transaksi tanpa PATCH cabang jika `branchId` home sudah ada di J
 
 - API menerima **camelCase** atau **snake_case** pada banyak body/query (contoh: `branchId` / `branch_id`).
 - Response cenderung **camelCase** pada objek baru (transaksi, restock); beberapa field ganda (`branch_id` + `branchId` pada draf) untuk kompatibilitas.
+- **Cabang:** input `branchId` boleh **kode operasional** (`BR01`–`BR03`) atau **numerik mock** (`1`–`3`, string/number). Server menormalisasi ke `BR0x`. Respons cabang/auth/inventori menyertakan `branchId`, `branch_id`, `branchNumericId`, `defaultBranchId` (mapping `1↔BR01`, `2↔BR02`, `3↔BR03`).
 
 ### JSON & uang
 
@@ -104,7 +105,11 @@ Kasir **boleh** transaksi tanpa PATCH cabang jika `branchId` home sudah ada di J
 2. **Jangan** menampilkan harga modal / profit ke kasir — gunakan `GET /transactions/:id` tanpa mengandalkan field yang hanya ada untuk admin (`totalCost`, `profit`, dll.).
 3. **Jangan** panggil `GET /products/costs` dari sesi kasir (akan **403**).
 4. Tampilkan **"Data demonstrasi (sintetis)"** (atau setara) bila `meta.data_source === "synthetic"` atau di halaman dasbor/historis seed.
-5. Katalog: `GET /products` **tanpa** kategori `Jasa servis`; layanan lewat `GET /services` (`SRV-*`).
+5. Katalog: `GET /products` **tanpa** kategori `Jasa servis` bila `category` kosong/`Semua`; layanan lewat `GET /services` atau `GET /products?category=Jasa`.
+   - Query `category` (alias `categoryName`): **`Suku Cadang`** = semua produk fisik (semua kategori DS kecuali `Jasa servis`); **`Jasa`** = hanya `Jasa servis`; **`Ban motor`**, **`Oli`**, dll. = filter tepat satu kategori DS.
+   - Field respons `category` = label POS (`Suku Cadang` / `Jasa`); `categoryName` = nama kategori di database.
+   - Tab kategori POS: `GET /categories?view=pos` → dua baris (`Suku Cadang`, `Jasa`). Default `/categories` tetap sembilan kategori DS + field `category` / `isService`.
+   - **Inventori:** baris stok memakai field `category` / `categoryName` / `isService` yang sama; filter `GET /inventory?category=` mengikuti aturan di atas (hanya produk ber-stok, tanpa baris jasa).
 6. Fee rekanan (`partnerFeeAmount` / `partner_fee_pct`) adalah **biaya toko**, bukan diskon pelanggan — jangan kurangi `amountDue` dengan fee tersebut.
 7. Restock draft **tidak** mengubah stok inventori; hanya workflow persiapan pemesanan (status di PostgreSQL).
 
@@ -142,7 +147,8 @@ Kasir **boleh** transaksi tanpa PATCH cabang jika `branchId` home sudah ada di J
 
 | Method | Path | Catatan |
 |--------|------|---------|
-| GET | `/inventory` | Query: `search`, `productId` (eksak), `lowStockOnly`, `limit`, `offset`; admin opsional `branchId` |
+| GET | `/inventory` | Query: `category` / `categoryName` (sama aturan seperti `/products`), `search`, `productId` (eksak), `lowStockOnly`, `limit`, `offset`; `branchId` numerik atau `BR0x` (kasir: cabang efektif; admin opsional) |
+| GET | `/catalog/bootstrap` | Satu panggilan: profil, cabang, kategori POS+master, produk, layanan, inventori cabang aktif; query `productLimit`, `inventoryLimit`, `includeInventory` (default true) |
 | POST | `/discounts/calculate` | Preview keranjang |
 | POST | `/transactions` | Bayar (201) |
 | GET | `/transactions` | Riwayat; `meta.total` untuk paginasi |
@@ -176,8 +182,8 @@ Urutan yang disarankan untuk React:
 
 1. **Login** → simpan `token`.
 2. Jika multi-cabang / UX memilih cabang: **PATCH active-branch** → simpan **token baru**.
-3. **Katalog:** `GET /products`, `GET /services`, `GET /customers` (filter tipe jika perlu).
-4. **Stok cabang:** `GET /inventory?search=…` atau `?productId=ACC-0001`. Tangani **428** → arahkan pilih cabang (PATCH).
+3. **Katalog:** `GET /products`, `GET /services`, `GET /customers` (filter tipe jika perlu) — **atau** `GET /catalog/bootstrap` untuk muat awal POS (produk + layanan + stok cabang aktif + `stockByBranch` dengan kunci numerik dan `BR0x`).
+4. **Stok cabang:** `GET /inventory?search=…` atau `?productId=ACC-0001` atau `?category=Suku Cadang`. Tangani **428** → arahkan pilih cabang (PATCH).
 5. **Keranjang:** `POST /discounts/calculate` dengan `customerType` atau `customerId` + `items[]`.
 6. **Bayar:** `POST /transactions` (field pembayaran + items sama seperti preview).
 7. **Nota:** `GET /transactions/:id/receipt` atau detail.
@@ -260,7 +266,8 @@ Status draf: `draft` → `approved` | `rejected` | `ordered`. Hanya `draft` yang
 |----------|-------|---------------|
 | `/products` | `category` (eksak `category_name`), `search`, `limit`, `offset` | 100; max 500 |
 | `/services`, `/customers` | `search`, `limit`, `offset` | 100 |
-| `/inventory` | `branchId`, `productId`, `search`, `lowStockOnly`, `limit`, `offset` | 100; max 500 |
+| `/inventory` | `branchId`, `category`, `categoryName`, `productId`, `search`, `lowStockOnly`, `limit`, `offset` | 100; max 500 |
+| `/catalog/bootstrap` | `productLimit`, `inventoryLimit`, `includeInventory` | produk/inventori default 100; max 500 |
 | `/transactions` | `branchId` (admin), `dateFrom`, `dateTo`, `search`, `customerId`, `limit`, `offset` | 50; max 200 |
 | `/restock-drafts` | `branchId`, `status`, `limit`, `offset` | 100 |
 
