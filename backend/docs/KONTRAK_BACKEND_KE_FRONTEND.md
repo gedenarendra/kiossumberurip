@@ -258,12 +258,46 @@ Status draf: `draft` → `approved` | `rejected` | `ordered`. Hanya `draft` yang
 
 | Endpoint | Query | Default limit |
 |----------|-------|---------------|
-| `/products`, `/services`, `/customers` | `search`, `limit`, `offset` | 100 |
+| `/products` | `category` (eksak `category_name`), `search`, `limit`, `offset` | 100; max 500 |
+| `/services`, `/customers` | `search`, `limit`, `offset` | 100 |
 | `/inventory` | `branchId`, `productId`, `search`, `lowStockOnly`, `limit`, `offset` | 100; max 500 |
 | `/transactions` | `branchId` (admin), `dateFrom`, `dateTo`, `search`, `customerId`, `limit`, `offset` | 50; max 200 |
 | `/restock-drafts` | `branchId`, `status`, `limit`, `offset` | 100 |
 
 **Catatan:** `productId` di inventori **tidak** bisa digabung dengan `search` (400).
+
+### Contoh — filter produk per kategori
+
+`GET /api/v1/products?category=Ban%20motor&limit=50&offset=0`
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "product_id": "BNM-0001",
+      "product_name": "IRC NF 59 70/90-14 Tubetype",
+      "category_name": "Ban motor",
+      "category": "Ban motor",
+      "subcategory": "ban luar tubetype",
+      "brand": "IRC",
+      "size_spec": "70/90-14",
+      "selling_price": 192000,
+      "discount_percentage": "12.00",
+      "minimum_stock": 3,
+      "is_synthetic": true,
+      "selling_price_source": "pricelist_irc_het_2026-06-15 (transkripsi foto)",
+      "discount_rule_source": "owner_info",
+      "data_source": "synthetic"
+    }
+  ],
+  "meta": {
+    "data_source": "synthetic",
+    "disclaimer": "Data demonstrasi (sintetis) — bukan data operasional nyata Sumber Urip.",
+    "count": 1
+  }
+}
+```
 
 ---
 
