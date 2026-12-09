@@ -4,6 +4,7 @@ import { HTTP_STATUS_MESSAGES } from '@/data/appConfig';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1';
 
 let onUnauthorizedCallback = null;
+let onActiveBranchRequiredCallback = null;
 
 /**
  * Register a callback invoked when the API returns 401 Unauthorized.
@@ -13,28 +14,41 @@ export function setUnauthorizedHandler(handler) {
 }
 
 /**
+ * Register a callback invoked when the API returns 428 Active Branch Required.
+ */
+export function setActiveBranchRequiredHandler(handler) {
+  onActiveBranchRequiredCallback = handler;
+}
+
+/**
  * Normalize Axios errors into a consistent UI-friendly shape.
  */
 export function normalizeApiError(error) {
   if (!error.response) {
     return {
       statusCode: 0,
+      code: 'NETWORK_ERROR',
       message: 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+      details: null,
       errors: null,
       isNetworkError: true,
     };
   }
 
   const { status, data } = error.response;
+  const apiError = data?.error;
   const message =
+    (apiError && typeof apiError.message === 'string' && apiError.message.trim()) ||
     (data && typeof data.message === 'string' && data.message.trim()) ||
     HTTP_STATUS_MESSAGES[status] ||
     'Terjadi kesalahan yang tidak diketahui.';
 
   return {
     statusCode: status,
+    code: apiError?.code || null,
     message,
-    errors: data?.errors || null,
+    details: apiError?.details || null,
+    errors: apiError?.details || data?.errors || null,
     isNetworkError: false,
   };
 }
@@ -64,6 +78,9 @@ apiClient.interceptors.response.use(
     const normalized = normalizeApiError(error);
     if (normalized.statusCode === 401 && typeof onUnauthorizedCallback === 'function') {
       onUnauthorizedCallback();
+    }
+    if (normalized.statusCode === 428 && typeof onActiveBranchRequiredCallback === 'function') {
+      onActiveBranchRequiredCallback(normalized);
     }
     return Promise.reject(normalized);
   }

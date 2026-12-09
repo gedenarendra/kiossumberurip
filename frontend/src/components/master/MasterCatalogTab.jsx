@@ -278,7 +278,12 @@ export function MasterCatalogTab() {
                   {item.category} ({item.unit})
                 </td>
                 <td className="px-4 py-3 text-right font-semibold tabular-nums text-light-on-surface">
-                  {formatRupiah(item.price)}
+                  <p>{formatRupiah(item.price)}</p>
+                  {item.costPrice !== undefined && (
+                    <p className="text-[11px] font-normal text-light-on-surface-variant">
+                      Modal: {formatRupiah(item.costPrice)}
+                    </p>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="inline-flex items-center justify-end gap-1.5">

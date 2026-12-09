@@ -1,0 +1,209 @@
+import { describe, it, expect } from 'vitest';
+import { normalizeApiError } from '@/lib/api';
+import {
+  fromBackendPaymentMethod,
+  mapBackendCatalogItems,
+  mapBackendCustomer,
+  mapBackendDiscountRules,
+  mapBackendRestockDraft,
+  mapBackendTransaction,
+  toBackendCustomerType,
+  toBackendPaymentMethod,
+} from '@/hooks/api/backendMappers';
+import { mapBackendDashboardSummary } from '@/hooks/transaction/dashboardHooks';
+
+describe('Backend API Contract Integration & Mappers', () => {
+  it('normalizeApiError extracts nested backend error.code, error.message, and error.details', () => {
+    const normalized = normalizeApiError({
+      response: {
+        status: 422,
+        data: {
+          success: false,
+          error: {
+            code: 'DISCOUNT_EXCEEDS_LIMIT',
+            message: 'Diskon melebihi batas kategori.',
+            details: [{ field: 'requestedDiscountPct', message: 'Maksimal 10%' }],
+          },
+        },
+      },
+    });
+
+    expect(normalized).toMatchObject({
+      statusCode: 422,
+      code: 'DISCOUNT_EXCEEDS_LIMIT',
+      message: 'Diskon melebihi batas kategori.',
+      details: [{ field: 'requestedDiscountPct', message: 'Maksimal 10%' }],
+      isNetworkError: false,
+    });
+  });
+
+  it('maps backend products, services, inventory, discount rules, transactions, and restock drafts', () => {
+    const items = mapBackendCatalogItems(
+      [
+        {
+          product_id: 'ACC-0001',
+          product_name: 'Busi NGK',
+          category_name: 'Aksesoris',
+          selling_price: 25000,
+          minimum_stock: 5,
+        },
+      ],
+      [
+        {
+          product_id: 'SVC-0001',
+          product_name: 'Servis Ringan',
+          category_name: 'Jasa servis',
+          selling_price: 50000,
+          is_service: true,
+        },
+      ],
+      [{ branchId: 'BR01', productId: 'ACC-0001', stockQty: 12 }]
+    );
+
+    expect(items).toHaveLength(2);
+    expect(items[0].stockByBranch.BR01).toBe(12);
+    expect(items[1].category).toBe('Jasa');
+
+    expect(toBackendPaymentMethod('Tunai')).toBe('cash');
+    expect(fromBackendPaymentMethod('qris')).toBe('QRIS');
+    expect(toBackendCustomerType('pemerintahan')).toBe('pemerintah');
+
+    const rules = mapBackendDiscountRules({
+      by_customer_type: [
+        { customer_type: 'rekanan', default_pct_of_limit: 10 },
+        { customer_type: 'pemerintah', default_pct_of_limit: 5 },
+      ],
+    });
+    expect(rules.ratesByType.rekanan.partsPercent).toBe(10);
+    expect(rules.ratesByType.pemerintahan.partsPercent).toBe(5);
+
+    const trx = mapBackendTransaction(
+      {
+        transactionId: 'TRX-BR01-20261208-001',
+        branchId: 'BR01',
+        customerType: 'pemerintah',
+        customerName: 'Dinas PU',
+        paymentMethod: 'cash',
+        totals: { grossAmount: 50000, totalDiscountAmount: 2500, amountDue: 47500, paymentAmount: 50000, changeAmount: 2500 },
+        status: 'completed',
+      },
+      [{ id: 'BR01', name: 'Padang Kerta' }]
+    );
+    expect(trx.branchName).toBe('Padang Kerta');
+    expect(trx.customerType).toBe('pemerintahan');
+    expect(trx.total).toBe(47500);
+
+    const draft = mapBackendRestockDraft(
+      { draftId: 1, branchId: 'BR02', productId: 'BNC-0002', productName: 'GT Radial', proposedQty: 4, status: 'draft' },
+      [{ id: 'BR02', name: 'Jalan Nenas' }]
+    );
+    expect(draft.branchName).toBe('Jalan Nenas');
+    expect(draft.qty).toBe(4);
+  });
+
+  it('mapBackendDashboardSummary aggregates KPIs, branch breakdown, and stock alerts', () => {
+    const mapped = mapBackendDashboardSummary(
+      {
+        kpi: { total_penjualan: 1500000, total_transaksi: 10 },
+        penjualan_per_cabang_bulan: [
+          { branch_id: 'BR01', branch_name: 'Padang Kerta', jumlah_transaksi: 6, total_penjualan: 900000 },
+          { branch_id: 'BR02', branch_name: 'Jalan Nenas', jumlah_transaksi: 4, total_penjualan: 600000 },
+        ],
+        peringatan_stok_teratas: [
+          { branch_id: 'BR02', branch_name: 'Jalan Nenas', product_id: 'BNC-0002', product_name: 'GT Radial', stok_sekarang: 0, minimum_stock: 1, risiko_stok: 'Kritis' },
+        ],
+      },
+      [
+        { id: 'BR01', name: 'Padang Kerta' },
+        { id: 'BR02', name: 'Jalan Nenas' },
+      ],
+      'all'
+    );
+
+    expect(mapped.summary.totalRevenue).toBe(1500000);
+    expect(mapped.summary.count).toBe(10);
+    expect(mapped.summary.avg).toBe(150000);
+    expect(mapped.summary.alerts).toHaveLength(1);
+    expect(mapped.branchBreakdown[1].criticalCount).toBe(1);
+  });
+
+  it('mapBackendDashboardSummary falls back across variant KPI keys and branch totals', () => {
+    const mapped = mapBackendDashboardSummary(
+      {
+        kpi: [{ total_omzet_rp: '2400000', jumlah_nota: '8' }],
+        penjualan_per_cabang_bulan: [
+          { cabang: 'Padang Kerta', jumlah_nota: 5, omzet_rp: 1500000 },
+          { cabang: 'Jalan Nenas', jumlah_nota: 3, omzet_rp: 900000 },
+        ],
+      },
+      [
+        { id: 'BR01', name: 'Padang Kerta' },
+        { id: 'BR02', name: 'Jalan Nenas' },
+      ],
+      'all'
+    );
+
+    expect(mapped.summary.totalRevenue).toBe(2400000);
+    expect(mapped.summary.count).toBe(8);
+    expect(mapped.summary.avg).toBe(300000);
+    expect(mapped.branchBreakdown[0].revenue).toBe(1500000);
+    expect(mapped.branchBreakdown[1].revenue).toBe(900000);
+
+    const fallbackMapped = mapBackendDashboardSummary(
+      {
+        kpi: {},
+        penjualan_per_kategori: [
+          { category: 'Oli', total_penjualan_rp: 500000 },
+          { category: 'Ban', total_penjualan_rp: 750000 },
+        ],
+      },
+      [],
+      'all'
+    );
+    expect(fallbackMapped.summary.totalRevenue).toBe(1250000);
+  });
+
+  it('maps customers, product costs, and admin transaction profit details', () => {
+    const customer = mapBackendCustomer({
+      customer_id: 'CUS-0001',
+      customer_name: 'Bengkel Maju',
+      customer_type: 'rekanan',
+      partner_fee_pct: 0.05,
+      is_active: true,
+    });
+    expect(customer.id).toBe('CUS-0001');
+    expect(customer.customerType).toBe('rekanan');
+    expect(customer.partnerFeePct).toBe(0.05);
+
+    const catalog = mapBackendCatalogItems(
+      [{ product_id: 'ACC-0001', product_name: 'Busi NGK', selling_price: 25000 }],
+      [],
+      [],
+      [{ product_id: 'ACC-0001', cost_price: 18000 }]
+    );
+    expect(catalog[0].costPrice).toBe(18000);
+
+    const trxDetail = mapBackendTransaction(
+      {
+        transactionId: 'TRX-1',
+        branchId: 'BR01',
+        customerType: 'umum',
+        paymentMethod: 'cash',
+        discountReason: 'Pelanggan tetap',
+        totals: {
+          grossAmount: 50000,
+          discountAmount: 2500,
+          amountDue: 47500,
+          totalCost: 36000,
+          grossProfit: 11500,
+          partnerFeeAmount: 0,
+        },
+        items: [],
+      },
+      [{ id: 'BR01', name: 'Padang Kerta' }]
+    );
+    expect(trxDetail.totalCost).toBe(36000);
+    expect(trxDetail.grossProfit).toBe(11500);
+    expect(trxDetail.discountReason).toBe('Pelanggan tetap');
+  });
+});

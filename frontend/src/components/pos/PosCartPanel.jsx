@@ -5,6 +5,7 @@ import { cn, formatRupiah } from '@/lib/utils';
 
 export function PosCartPanel({
   cart,
+  customers = [],
   posCheckout,
   onUpdateCheckout,
   discountRule,
@@ -17,7 +18,7 @@ export function PosCartPanel({
   onRemoveFromCart,
   onSubmit,
 }) {
-  const { customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
+  const { customerId, customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
 
   return (
     <aside aria-label="Keranjang transaksi" className="lg:col-span-5 xl:col-span-4">
@@ -127,6 +128,46 @@ export function PosCartPanel({
             </div>
           </div>
 
+          {customers.length > 0 && (
+            <div>
+              <label
+                htmlFor="pos-registered-customer"
+                className="block text-xs font-semibold text-light-on-surface"
+              >
+                Pelanggan Terdaftar (Opsional)
+              </label>
+              <select
+                id="pos-registered-customer"
+                value={customerId || ''}
+                onChange={(e) => {
+                  const selectedId = e.target.value;
+                  if (!selectedId) {
+                    onUpdateCheckout({ customerId: '' });
+                    return;
+                  }
+                  const matched = customers.find((c) => String(c.id) === selectedId);
+                  if (matched) {
+                    onUpdateCheckout({
+                      customerId: matched.id,
+                      customerName: matched.name,
+                      customerType: matched.customerType || customerType,
+                    });
+                  }
+                }}
+                className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm text-light-on-surface focus:border-light-primary focus:outline-none"
+              >
+                <option value="">-- Pilih pelanggan / input manual --</option>
+                {customers
+                  .filter((c) => c.isActive !== false)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.customerType})
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="pos-customer-name"
@@ -211,6 +252,12 @@ export function PosCartPanel({
             <div className="flex justify-between text-success tabular-nums">
               <span>Diskon {activeCustomerConfig.label}</span>
               <span>-{formatRupiah(totals.discount)}</span>
+            </div>
+          )}
+          {totals.partnerFeeAmount > 0 && (
+            <div className="flex justify-between text-xs text-light-on-surface-variant tabular-nums">
+              <span>Biaya Mitra (Info Toko)</span>
+              <span>{formatRupiah(totals.partnerFeeAmount)}</span>
             </div>
           )}
           <div className="flex justify-between border-t border-light-outline-variant pt-2 font-headline text-base font-bold text-light-primary tabular-nums">

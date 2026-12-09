@@ -15,6 +15,7 @@ export const STORE_STORAGE_KEYS = {
 };
 
 export const INITIAL_POS_CHECKOUT = {
+  customerId: "",
   customerType: "umum",
   customerName: "",
   paymentMethod: "Tunai",

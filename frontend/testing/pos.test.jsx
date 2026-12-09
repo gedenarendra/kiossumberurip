@@ -89,6 +89,18 @@ describe("Feature: Kasir (POS) & Panduan", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
+    // Category filter tabs update active tab and filter catalog items
+    const jasaTab = screen.getByRole("tab", { name: "Jasa" });
+    await user.click(jasaTab);
+    expect(jasaTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Jasa Ganti Oli & Cek Tekanan Ban")).toBeInTheDocument();
+    expect(screen.queryByText("Oli Mesin AHM MPX2 0.8L")).not.toBeInTheDocument();
+
+    const semuaTab = screen.getByRole("tab", { name: "Semua" });
+    await user.click(semuaTab);
+    expect(semuaTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Oli Mesin AHM MPX2 0.8L")).toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Halaman 1" }));
     expect(screen.getByText("Stok: 22 Botol")).toBeInTheDocument();
 
@@ -137,6 +149,18 @@ describe("Feature: Kasir (POS) & Panduan", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
+    // Category filter tabs update active tab and filter catalog items
+    const jasaTab = screen.getByRole("tab", { name: "Jasa" });
+    await user.click(jasaTab);
+    expect(jasaTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Jasa Ganti Oli & Cek Tekanan Ban")).toBeInTheDocument();
+    expect(screen.queryByText("Oli Mesin AHM MPX2 0.8L")).not.toBeInTheDocument();
+
+    const semuaTab = screen.getByRole("tab", { name: "Semua" });
+    await user.click(semuaTab);
+    expect(semuaTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Oli Mesin AHM MPX2 0.8L")).toBeInTheDocument();
+
     await user.click(screen.getByLabelText(/panduan penggunaan/i));
     await user.click(
       screen.getByRole("button", { name: /reset data simulasi/i }),
@@ -144,5 +168,40 @@ describe("Feature: Kasir (POS) & Panduan", () => {
     expect(
       screen.getByText(/dikembalikan ke kondisi awal/i),
     ).toBeInTheDocument();
+  });
+
+  it("paginates category filter tabs at 4 per page with left/right arrow buttons when > 4 tabs", async () => {
+    const user = userEvent.setup();
+    seedSession("cashier");
+    localStorage.setItem(
+      "ksu_mock_categories_v1",
+      JSON.stringify([
+        { id: "c1", name: "Oli", isService: false, isActive: true },
+        { id: "c2", name: "Ban", isService: false, isActive: true },
+        { id: "c3", name: "Aki", isService: false, isActive: true },
+        { id: "c4", name: "Busi", isService: false, isActive: true },
+        { id: "c5", name: "Jasa", isService: true, isActive: true },
+      ]),
+    );
+    renderApp(["/pos"]);
+
+    expect(screen.getByLabelText(/cari suku cadang atau sku/i)).toBeInTheDocument();
+    const tablist = screen.getByRole("tablist", { name: /filter kategori/i });
+    expect(within(tablist).getAllByRole("tab")).toHaveLength(4);
+    expect(within(tablist).getByRole("tab", { name: "Semua" })).toBeInTheDocument();
+    expect(within(tablist).queryByRole("tab", { name: "Busi" })).not.toBeInTheDocument();
+
+    const prevCat = screen.getByRole("button", { name: /kategori sebelumnya/i });
+    const nextCat = screen.getByRole("button", { name: /kategori berikutnya/i });
+    expect(prevCat).toBeDisabled();
+    expect(nextCat).not.toBeDisabled();
+
+    await user.click(nextCat);
+    expect(within(tablist).getByRole("tab", { name: "Busi" })).toBeInTheDocument();
+    expect(within(tablist).getByRole("tab", { name: "Jasa" })).toBeInTheDocument();
+    expect(nextCat).toBeDisabled();
+
+    await user.click(prevCat);
+    expect(within(tablist).getByRole("tab", { name: "Semua" })).toBeInTheDocument();
   });
 });

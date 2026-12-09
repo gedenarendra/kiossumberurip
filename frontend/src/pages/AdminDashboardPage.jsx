@@ -1,43 +1,141 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowUpRight,
   Banknote,
+  BarChart3,
+  ExternalLink,
+  LayoutGrid,
   Receipt,
   ShoppingBag,
   TrendingUp,
-} from 'lucide-react';
-import { Layout } from '@/components/layout/Layout';
-import { PageHeader } from '@/components/common/PageHeader';
-import { EmptyState } from '@/components/common/EmptyState';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useStore } from '@/context/store/StoreContext';
+} from "lucide-react";
+import { Layout } from "@/components/layout/Layout";
+import { PageHeader } from "@/components/common/PageHeader";
+import { EmptyState } from "@/components/common/EmptyState";
+import { PaginationBar } from "@/components/common/PaginationBar";
+import { DashboardAnalyticsSection } from "@/components/dashboard/DashboardAnalyticsSection";
+import { usePagination } from "@/hooks/ui/usePagination";
+import { useAuth } from "@/context/auth/AuthContext";
+import { useStore } from "@/context/store/StoreContext";
+import { useToast } from "@/context/toast/ToastContext";
+import { isMockApiEnabled } from "@/hooks/auth/sessionHelpers";
 import {
   computeBranchBreakdown,
   computeDashboardSummary,
-} from '@/hooks/transaction/dashboardHooks';
-import { cn, formatRupiah, getStockRiskBadgeClass } from '@/lib/utils';
+  mapBackendDashboardSummary,
+} from "@/hooks/transaction/dashboardHooks";
+import { cn, formatRupiah, getStockRiskBadgeClass } from "@/lib/utils";
+
+const DS_EXPLORATION_URL =
+  import.meta.env.VITE_DS_DASHBOARD_URL ||
+  "https://sumber-urip-umkm-dashboard.streamlit.app/Eksplorasi_Interaktif";
+
+function getDsExplorationUrl(baseUrl, returnUrl) {
+  try {
+    const url = new URL(baseUrl);
+    if (returnUrl) {
+      url.searchParams.set("return_url", returnUrl);
+    }
+    return url.toString();
+  } catch {
+    if (!returnUrl) return baseUrl;
+    const sep = baseUrl.includes("?") ? "&" : "?";
+    return `${baseUrl}${sep}return_url=${encodeURIComponent(returnUrl)}`;
+  }
+}
 
 export function AdminDashboardPage() {
+  const isMockMode = isMockApiEnabled();
   const { branches } = useAuth();
-  const { transactions, items } = useStore();
-  const [selectedBranchId, setSelectedBranchId] = useState('all');
-
-  const summary = computeDashboardSummary(
+  const {
     transactions,
     items,
-    branches,
-    selectedBranchId
-  );
-  const branchBreakdown = computeBranchBreakdown(branches, transactions, items);
+    dashboardAnalytics,
+    loadDashboardAnalytics,
+    createRestockFromRecommendations,
+  } = useStore();
+  const toast = useToast();
+  const [selectedBranchId, setSelectedBranchId] = useState("all");
+  const [isGeneratingDrafts, setIsGeneratingDrafts] = useState(false);
+
+  const {
+    summary: backendSummary,
+    disclaimer: backendDisclaimer,
+    restockRecommendations,
+    demandForecast,
+    isLoading: isLoadingBackend,
+  } = dashboardAnalytics;
+
+  useEffect(() => {
+    if (isMockMode) return undefined;
+
+    let cancelled = false;
+    loadDashboardAnalytics(selectedBranchId).catch((err) => {
+      if (!cancelled) {
+        toast.error(
+          err?.message || "Gagal memuat analitik dasbor dari backend.",
+        );
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isMockMode, selectedBranchId]);
+
+  const handleGenerateDrafts = async () => {
+    setIsGeneratingDrafts(true);
+    try {
+      const result = await createRestockFromRecommendations({
+        branchId: selectedBranchId === "all" ? undefined : selectedBranchId,
+        statusRestock: ["Habis"],
+        skipExisting: true,
+      });
+      toast.success(
+        `${result.created.length} draf restock otomatis dibuat (${result.skippedCount} dilewati).`,
+      );
+    } catch (err) {
+      toast.error(err?.message || "Gagal membuat draf restock otomatis.");
+    } finally {
+      setIsGeneratingDrafts(false);
+    }
+  };
+
+  const returnUrl = typeof window !== "undefined" ? window.location.href : "";
+  const dsExplorationHref = getDsExplorationUrl(DS_EXPLORATION_URL, returnUrl);
+
+  const mappedBackend =
+    !isMockMode && backendSummary
+      ? mapBackendDashboardSummary(backendSummary, branches, selectedBranchId)
+      : null;
+
+  const summary =
+    mappedBackend?.summary ||
+    computeDashboardSummary(transactions, items, branches, selectedBranchId);
+  const branchBreakdown =
+    mappedBackend?.branchBreakdown ||
+    computeBranchBreakdown(branches, transactions, items);
+
+  const {
+    currentPage: alertPage,
+    setPage: setAlertPage,
+    paginatedItems: paginatedAlerts,
+  } = usePagination(summary.alerts, 7);
 
   return (
     <Layout>
       <div className="space-y-6">
         <PageHeader
           title="Dasbor Analitik Admin"
-          description="Ringkasan transaksi dan status stok cabang (dihitung langsung dari data simulasi lokal)."
+          description={
+            isMockMode
+              ? "Ringkasan transaksi dan status stok cabang (dihitung langsung dari data simulasi lokal)."
+              : isLoadingBackend
+                ? "Memuat ringkasan analitik dan prediksi dari backend API..."
+                : "Ringkasan transaksi, stok cabang, rekomendasi restock, dan prediksi permintaan dari backend API."
+          }
           actions={
             <div className="flex items-center gap-2">
               <label
@@ -63,6 +161,28 @@ export function AdminDashboardPage() {
           }
         />
 
+        {/* Dashboard View Switcher */}
+        <div
+          aria-label="Navigasi Dasbor Admin"
+          className="inline-flex flex-wrap gap-1.5 rounded-xl border border-light-outline-variant bg-light-surface p-1"
+        >
+          <span
+            aria-current="page"
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-shell px-3.5 py-1.5 text-xs font-semibold text-on-shell shadow-sm"
+          >
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Ringkasan Operasional</span>
+          </span>
+          <a
+            href={dsExplorationHref}
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-light-on-surface-variant transition-colors hover:bg-light-surface-container-low hover:text-light-on-surface"
+          >
+            <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Eksplorasi Interaktif (DS)</span>
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        </div>
+
         {/* Top 4 KPI Cards (1st Dark Contrast Shell Card, Rest Crisp White) */}
         <section
           aria-label="Ringkasan Metrik Utama"
@@ -74,7 +194,7 @@ export function AdminDashboardPage() {
                 <Banknote className="h-5 w-5" aria-hidden="true" />
               </div>
               <span className="rounded-full bg-shell-surface px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-                Simulasi Lokal
+                {isMockMode ? "Simulasi Lokal" : "Backend API"}
               </span>
             </div>
             <div>
@@ -92,11 +212,15 @@ export function AdminDashboardPage() {
               </div>
             </div>
             <div>
-              <p className="text-xs text-light-on-surface-variant">Jumlah Transaksi</p>
+              <p className="text-xs text-light-on-surface-variant">
+                Jumlah Transaksi
+              </p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-light-on-surface">
                 {summary.count}
               </p>
-              <p className="mt-0.5 text-[11px] text-light-on-surface-variant">Nota selesai</p>
+              <p className="mt-0.5 text-[11px] text-light-on-surface-variant">
+                Nota selesai
+              </p>
             </div>
           </article>
 
@@ -107,11 +231,15 @@ export function AdminDashboardPage() {
               </div>
             </div>
             <div>
-              <p className="text-xs text-light-on-surface-variant">Rata-rata per Nota</p>
+              <p className="text-xs text-light-on-surface-variant">
+                Rata-rata per Nota
+              </p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-light-on-surface">
                 {formatRupiah(summary.avg)}
               </p>
-              <p className="mt-0.5 text-[11px] text-light-on-surface-variant">Per transaksi</p>
+              <p className="mt-0.5 text-[11px] text-light-on-surface-variant">
+                Per transaksi
+              </p>
             </div>
           </article>
 
@@ -122,7 +250,9 @@ export function AdminDashboardPage() {
               </div>
             </div>
             <div>
-              <p className="text-xs text-light-on-surface-variant">Stok Kritis &amp; Waspada</p>
+              <p className="text-xs text-light-on-surface-variant">
+                Stok Kritis &amp; Waspada
+              </p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-warning">
                 {summary.alerts.length}
               </p>
@@ -133,7 +263,7 @@ export function AdminDashboardPage() {
           </article>
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid items-start gap-6 lg:grid-cols-12">
           {/* Branch Performance Table */}
           <section className="rounded-2xl border border-light-outline-variant bg-light-surface p-6 shadow-sm lg:col-span-6">
             <h2 className="font-headline text-base font-bold text-light-on-surface">
@@ -155,8 +285,13 @@ export function AdminDashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-light-outline-variant text-xs">
                   {branchBreakdown.map((row) => (
-                    <tr key={row.id} className="hover:bg-light-surface-container-low">
-                      <td className="py-3 pr-3 font-semibold text-light-on-surface">{row.name}</td>
+                    <tr
+                      key={row.id}
+                      className="hover:bg-light-surface-container-low"
+                    >
+                      <td className="py-3 pr-3 font-semibold text-light-on-surface">
+                        {row.name}
+                      </td>
                       <td className="px-3 py-3 text-right tabular-nums text-light-on-surface-variant">
                         {row.trxCount}
                       </td>
@@ -166,10 +301,10 @@ export function AdminDashboardPage() {
                       <td className="py-3 pl-3 text-right tabular-nums">
                         <span
                           className={cn(
-                            'rounded-full px-2.5 py-0.5 font-semibold',
+                            "rounded-full px-2.5 py-0.5 font-semibold",
                             row.criticalCount > 0
-                              ? 'bg-light-error-container text-light-on-error-container'
-                              : 'bg-success-container text-on-success-container'
+                              ? "bg-light-error-container text-light-on-error-container"
+                              : "bg-success-container text-on-success-container",
                           )}
                         >
                           {row.criticalCount}
@@ -209,37 +344,63 @@ export function AdminDashboardPage() {
                 description="Tidak ada suku cadang yang perlu pengadaan ulang saat ini."
               />
             ) : (
-              <ul className="mt-4 flex flex-col gap-2.5">
-                {summary.alerts.slice(0, 6).map((alert) => (
-                  <li
-                    key={alert.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-low p-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-light-on-surface">
-                        {alert.itemName}
-                      </p>
-                      <p className="text-[11px] text-light-on-surface-variant">
-                        {alert.branchName} • Min: {alert.minStock} {alert.unit}
-                      </p>
-                    </div>
-                    <span
-                      className={cn(
-                        'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize tabular-nums',
-                        getStockRiskBadgeClass(alert.risk)
-                      )}
+              <>
+                <ul className="mt-4 flex flex-col gap-2.5">
+                  {paginatedAlerts.map((alert) => (
+                    <li
+                      key={alert.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-low p-3"
                     >
-                      {alert.risk === 'kritis' && (
-                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                      )}
-                      {alert.risk} ({alert.stock})
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-light-on-surface">
+                          {alert.itemName}
+                        </p>
+                        <p className="text-[11px] text-light-on-surface-variant">
+                          {alert.branchName} • Min: {alert.minStock}{" "}
+                          {alert.unit}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize tabular-nums",
+                          getStockRiskBadgeClass(alert.risk),
+                        )}
+                      >
+                        {alert.risk === "kritis" && (
+                          <AlertTriangle
+                            className="h-3 w-3"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {alert.risk} ({alert.stock})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <PaginationBar
+                  className="mt-4 rounded-xl border"
+                  totalItems={summary.alerts.length}
+                  itemsPerPage={7}
+                  currentPage={alertPage}
+                  onPageChange={setAlertPage}
+                  itemLabel="peringatan stok"
+                  ariaLabel="Navigasi halaman peringatan stok"
+                />
+              </>
             )}
           </section>
         </div>
+
+        {!isMockMode && (
+          <DashboardAnalyticsSection
+            backendSummary={backendSummary}
+            disclaimer={backendDisclaimer}
+            restockRecommendations={restockRecommendations}
+            demandForecast={demandForecast}
+            onGenerateRestockDrafts={handleGenerateDrafts}
+            isGeneratingDrafts={isGeneratingDrafts}
+          />
+        )}
       </div>
     </Layout>
   );

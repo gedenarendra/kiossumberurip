@@ -124,6 +124,30 @@ export function ReceiptModal({ transaction, onClose }) {
                 TRANSAKSI DIBATALKAN
               </p>
             )}
+            {(transaction.totalCost !== undefined ||
+              transaction.grossProfit !== undefined ||
+              transaction.discountReason) && (
+              <div className="no-print mt-3 space-y-1 rounded-md border border-stone-200 bg-stone-50 p-2.5 text-[11px] text-zinc-700">
+                {transaction.discountReason && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-zinc-500">Alasan Diskon</span>
+                    <span className="font-medium text-right">{transaction.discountReason}</span>
+                  </div>
+                )}
+                {transaction.totalCost !== undefined && (
+                  <div className="flex justify-between gap-2 tabular-nums">
+                    <span className="text-zinc-500">Total Modal (Admin)</span>
+                    <span className="font-semibold">{formatRupiah(transaction.totalCost)}</span>
+                  </div>
+                )}
+                {transaction.grossProfit !== undefined && (
+                  <div className="flex justify-between gap-2 tabular-nums text-emerald-700">
+                    <span>Laba Kotor (Admin)</span>
+                    <span className="font-bold">{formatRupiah(transaction.grossProfit)}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

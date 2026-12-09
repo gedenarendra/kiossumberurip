@@ -11,13 +11,18 @@ import { ReceiptModal } from "@/components/ReceiptModal";
 import { PaginationBar } from "@/components/common/PaginationBar";
 import { usePagination } from "@/hooks/ui/usePagination";
 import { filterTransactions } from "@/hooks/transaction/transactionService";
+import { isMockApiEnabled } from "@/hooks/auth/sessionHelpers";
+import {
+  fetchTransactionDetailApi,
+  fetchTransactionReceiptApi,
+} from "@/hooks/api/backendServices";
 import { CUSTOMER_TYPES } from "@/data/appConfig";
 import { cn, formatRupiah } from "@/lib/utils";
 
 const ITEMS_PER_PAGE = 7;
 
 export function TransactionsPage() {
-  const { activeBranch, user } = useAuth();
+  const { activeBranch, branches, user } = useAuth();
   const { transactions, cancelTransaction } = useStore();
   const toast = useToast();
   const [search, setSearch] = useState("");
@@ -36,6 +41,23 @@ export function TransactionsPage() {
     resetPage,
     paginatedItems: paginatedTransactions,
   } = usePagination(filteredTransactions, ITEMS_PER_PAGE);
+
+  const handleOpenReceipt = async (trx) => {
+    const needsItems = !Array.isArray(trx.items) || trx.items.length === 0;
+    const needsAdminProfit = isAdmin && trx.grossProfit === undefined;
+    if (!isMockApiEnabled() && (needsItems || needsAdminProfit)) {
+      try {
+        const detailed = isAdmin
+          ? await fetchTransactionDetailApi(trx.id, branches)
+          : await fetchTransactionReceiptApi(trx.id, branches);
+        setSelectedReceipt(detailed);
+        return;
+      } catch (err) {
+        toast.error(err?.message || "Gagal memuat detail nota.");
+      }
+    }
+    setSelectedReceipt(trx);
+  };
 
   const handleCancel = (trx) => {
     try {
@@ -177,7 +199,7 @@ export function TransactionsPage() {
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setSelectedReceipt(trx)}
+                            onClick={() => handleOpenReceipt(trx)}
                             className="min-h-9 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
                           >
                             Lihat Nota

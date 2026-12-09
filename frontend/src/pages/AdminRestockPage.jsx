@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardPlus, Check } from 'lucide-react';
+import { ClipboardPlus, Check, Trash2 } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -15,7 +15,13 @@ const ITEMS_PER_PAGE = 7;
 
 export function AdminRestockPage() {
   const { branches } = useAuth();
-  const { items, restockDrafts, createRestockDraft, updateRestockStatus } = useStore();
+  const {
+    items,
+    restockDrafts,
+    createRestockDraft,
+    updateRestockStatus,
+    deleteRestockDraft,
+  } = useStore();
   const toast = useToast();
 
   const spareparts = items.filter((i) => i.category !== 'Jasa');
@@ -33,12 +39,12 @@ export function AdminRestockPage() {
     paginatedItems: paginatedDrafts,
   } = usePagination(restockDrafts, ITEMS_PER_PAGE);
 
-  const handleCreate = (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
     try {
-      const created = createRestockDraft(
+      const created = await createRestockDraft(
         {
-          branchId: Number(branchId),
+          branchId,
           itemId,
           qty: Number(qty),
           supplier,
@@ -55,12 +61,27 @@ export function AdminRestockPage() {
     }
   };
 
-  const handleAdvanceStatus = (draft, nextStatus) => {
-    updateRestockStatus(draft.id, nextStatus);
-    if (nextStatus === 'Diterima') {
-      toast.success(`Stok ${draft.itemName} (+${draft.qty}) ditambahkan ke ${draft.branchName}.`);
-    } else {
-      toast.info(`Status restock ${draft.sku} diubah menjadi ${nextStatus}.`);
+  const handleAdvanceStatus = async (draft, nextStatus) => {
+    try {
+      await updateRestockStatus(draft.id, nextStatus);
+      if (nextStatus === 'Diterima') {
+        toast.success(`Stok ${draft.itemName} (+${draft.qty}) ditambahkan ke ${draft.branchName}.`);
+      } else if (nextStatus === 'ordered') {
+        toast.success(`Draf restock ${draft.itemName} (+${draft.qty}) dipesan untuk ${draft.branchName}.`);
+      } else {
+        toast.info(`Status restock ${draft.sku} diubah menjadi ${nextStatus}.`);
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Gagal memperbarui status draf restock.');
+    }
+  };
+
+  const handleDelete = async (draft) => {
+    try {
+      await deleteRestockDraft(draft.id);
+      toast.info(`Draf restock ${draft.itemName} dihapus.`);
+    } catch (err) {
+      toast.error(err?.message || 'Gagal menghapus draf restock.');
     }
   };
 
@@ -233,7 +254,35 @@ export function AdminRestockPage() {
                         Ajukan ke Pemasok
                       </button>
                     )}
-                    {draft.status !== 'Diterima' && (
+                    {draft.status === 'draft' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleAdvanceStatus(draft, 'approved')}
+                          className="min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
+                        >
+                          Setujui
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAdvanceStatus(draft, 'ordered')}
+                          className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Pesan</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(draft)}
+                          aria-label={`Hapus draf ${draft.itemName}`}
+                          className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Hapus</span>
+                        </button>
+                      </>
+                    )}
+                    {(draft.status === 'Draft' || draft.status === 'Diajukan') && (
                       <button
                         type="button"
                         onClick={() => handleAdvanceStatus(draft, 'Diterima')}

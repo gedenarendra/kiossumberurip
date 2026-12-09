@@ -1,28 +1,36 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Wrench, LogOut, Store, HelpCircle, Menu, X } from 'lucide-react';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useToast } from '@/context/toast/ToastContext';
-import { useStore } from '@/context/store/StoreContext';
-import { getNavItemsForRole } from '@/hooks/auth/sessionHelpers';
-import { ChatbotWidget } from '@/components/ChatbotWidget';
-import { SidebarNav } from '@/components/layout/SidebarNav';
-import { GuideModal } from '@/components/layout/GuideModal';
-import { cn } from '@/lib/utils';
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Wrench, LogOut, Store, HelpCircle, Menu, X } from "lucide-react";
+import { useAuth } from "@/context/auth/AuthContext";
+import { useToast } from "@/context/toast/ToastContext";
+import { useStore } from "@/context/store/StoreContext";
+import { getNavItemsForRole } from "@/hooks/auth/sessionHelpers";
+import { setActiveBranchRequiredHandler } from "@/lib/api";
+import { ChatbotWidget } from "@/components/ChatbotWidget";
+import { SidebarNav } from "@/components/layout/SidebarNav";
+import { GuideModal } from "@/components/layout/GuideModal";
+import { cn } from "@/lib/utils";
 
 function getInitials(name) {
-  const parts = String(name || 'SU')
+  const parts = String(name || "SU")
     .trim()
     .split(/\s+/);
   return parts
     .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || '')
-    .join('');
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("");
 }
 
 export function Layout({ children }) {
-  const isMockApi = import.meta.env.VITE_USE_MOCK_API === 'true';
-  const { user, branches, activeBranch, changeActiveBranch, logout, resetBranches } = useAuth();
+  const isMockApi = import.meta.env.VITE_USE_MOCK_API === "true";
+  const {
+    user,
+    branches,
+    activeBranch,
+    changeActiveBranch,
+    logout,
+    resetBranches,
+  } = useAuth();
   const { clearCart, resetMockData } = useStore();
   const toast = useToast();
   const location = useLocation();
@@ -30,32 +38,43 @@ export function Layout({ children }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [switchingBranch, setSwitchingBranch] = useState(false);
+  const branchSelectRef = useRef(null);
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = user?.role === "admin";
   const navItems = getNavItemsForRole(user?.role);
   const activeBranches = branches.filter((b) => b.isActive !== false);
 
   useEffect(() => {
+    setActiveBranchRequiredHandler((err) => {
+      toast.warning(err?.message || "Pilih cabang aktif terlebih dahulu.");
+      branchSelectRef.current?.focus();
+    });
+    return () => setActiveBranchRequiredHandler(null);
+  }, [toast]);
+
+  useEffect(() => {
     if (!guideOpen && !mobileMenuOpen) return undefined;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         if (guideOpen) setGuideOpen(false);
         if (mobileMenuOpen) setMobileMenuOpen(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [guideOpen, mobileMenuOpen]);
 
   const handleBranchChange = async (e) => {
-    const nextId = Number(e.target.value);
+    const nextId = e.target.value;
     setSwitchingBranch(true);
     try {
       const updated = await changeActiveBranch(nextId);
       clearCart();
-      toast.success(`Cabang aktif diubah ke ${updated?.name || 'cabang baru'}.`);
+      toast.success(
+        `Cabang aktif diubah ke ${updated?.name || "cabang baru"}.`,
+      );
     } catch (err) {
-      toast.error(err?.message || 'Gagal mengganti cabang aktif.');
+      toast.error(err?.message || "Gagal mengganti cabang aktif.");
     } finally {
       setSwitchingBranch(false);
     }
@@ -63,14 +82,14 @@ export function Layout({ children }) {
 
   const handleLogout = async () => {
     await logout();
-    toast.info('Anda telah keluar dari sistem.');
-    navigate('/login');
+    toast.info("Anda telah keluar dari sistem.");
+    navigate("/login");
   };
 
   const handleResetDemo = () => {
     resetMockData();
     resetBranches();
-    toast.info('Data simulasi dikembalikan ke kondisi awal.');
+    toast.info("Data simulasi dikembalikan ke kondisi awal.");
     setGuideOpen(false);
   };
 
@@ -80,7 +99,7 @@ export function Layout({ children }) {
       <aside className="no-print w-64 shrink-0 bg-shell text-on-shell min-h-screen hidden lg:flex flex-col justify-between border-r border-shell-surface sticky top-0 h-screen">
         <div className="p-5 flex flex-col gap-6 overflow-y-auto">
           <Link
-            to={isAdmin ? '/admin/dashboard' : '/pos'}
+            to={isAdmin ? "/admin/dashboard" : "/pos"}
             className="flex items-center gap-3"
           >
             <div className="w-9 h-9 rounded-lg bg-accent text-on-accent flex items-center justify-center shrink-0">
@@ -90,7 +109,9 @@ export function Layout({ children }) {
               <p className="font-headline text-base font-bold text-on-shell leading-tight">
                 Sumber Urip
               </p>
-              <p className="text-[11px] font-semibold text-shell-muted">Workshop POS &amp; BI</p>
+              <p className="text-[11px] font-semibold text-shell-muted">
+                Workshop POS &amp; BI
+              </p>
             </div>
           </Link>
 
@@ -104,7 +125,7 @@ export function Layout({ children }) {
             <div className="flex items-center gap-2 text-accent">
               <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="text-xs font-semibold truncate">
-                {activeBranch?.address || 'Cabang Aktif'}
+                {activeBranch?.address || "Cabang Aktif"}
               </span>
             </div>
             <p className="text-[11px] text-shell-muted">
@@ -143,20 +164,26 @@ export function Layout({ children }) {
             </button>
 
             <Link
-              to={isAdmin ? '/admin/dashboard' : '/pos'}
+              to={isAdmin ? "/admin/dashboard" : "/pos"}
               className="flex items-center gap-2.5 lg:hidden"
             >
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-on-accent">
                 <Wrench className="h-4 w-4" aria-hidden="true" />
               </div>
-              <span className="font-headline text-sm font-bold text-on-shell">Sumber Urip</span>
+              <span className="font-headline text-sm font-bold text-on-shell">
+                Sumber Urip
+              </span>
             </Link>
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
             <div className="flex min-h-9.5 items-center gap-2 rounded-lg border border-accent/40 bg-shell-surface px-3 py-1">
-              <Store className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <Store
+                className="h-4 w-4 shrink-0 text-accent"
+                aria-hidden="true"
+              />
               <select
+                ref={branchSelectRef}
                 aria-label="Cabang aktif"
                 value={activeBranch?.id || 1}
                 disabled={switchingBranch}
@@ -164,7 +191,11 @@ export function Layout({ children }) {
                 className="max-w-36 bg-transparent text-xs font-semibold text-on-shell focus:outline-none sm:max-w-52"
               >
                 {activeBranches.map((b) => (
-                  <option key={b.id} value={b.id} className="bg-shell text-on-shell">
+                  <option
+                    key={b.id}
+                    value={b.id}
+                    className="bg-shell text-on-shell"
+                  >
                     {b.name}
                   </option>
                 ))}
@@ -184,18 +215,20 @@ export function Layout({ children }) {
             <div className="hidden sm:flex items-center gap-2.5 border-l border-shell-surface pl-3">
               <div
                 className={cn(
-                  'flex h-9 w-9 items-center justify-center rounded-full font-headline text-xs font-bold',
+                  "flex h-9 w-9 items-center justify-center rounded-full font-headline text-xs font-bold",
                   isAdmin
-                    ? 'bg-light-primary text-light-on-primary'
-                    : 'bg-accent text-on-accent'
+                    ? "bg-light-primary text-light-on-primary"
+                    : "bg-accent text-on-accent",
                 )}
               >
                 {getInitials(user?.name)}
               </div>
               <div className="leading-tight">
-                <p className="text-xs font-semibold text-on-shell">{user?.name}</p>
+                <p className="text-xs font-semibold text-on-shell">
+                  {user?.name}
+                </p>
                 <p className="text-[11px] text-shell-muted">
-                  {isAdmin ? 'Admin / Pemilik' : 'Kasir'}
+                  {isAdmin ? "Admin / Pemilik" : "Kasir"}
                 </p>
               </div>
               <button
@@ -233,7 +266,9 @@ export function Layout({ children }) {
           </nav>
         )}
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-24 sm:px-6">
+          {children}
+        </main>
       </div>
 
       <GuideModal

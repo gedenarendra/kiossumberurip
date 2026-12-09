@@ -3,6 +3,7 @@ import { DEFAULT_BRANCHES, MOCK_USERS } from '@/data/mockData';
 import {
   isMockApiEnabled,
   matchDefaultBranch,
+  normalizeBranchRecord,
   sanitizeStoredUser,
 } from '@/hooks/auth/sessionHelpers';
 
@@ -12,20 +13,32 @@ function createAuthError(statusCode, message) {
   return err;
 }
 
+async function fetchBackendBranches() {
+  try {
+    const branchRes = await apiClient.get('/branches');
+    const rawList = branchRes.data?.data;
+    if (Array.isArray(rawList) && rawList.length > 0) {
+      return rawList.map(normalizeBranchRecord).filter(Boolean);
+    }
+  } catch {
+    // Fallback to default branches if branch fetch fails
+  }
+  return DEFAULT_BRANCHES;
+}
+
 /**
  * Hydrate session and active branches from backend when not in mock mode.
  */
 export async function fetchInitialSession() {
-  const [meRes, branchRes] = await Promise.all([
+  const [meRes, branches] = await Promise.all([
     apiClient.get('/auth/me'),
-    apiClient.get('/branches', { params: { isActive: true } }),
+    fetchBackendBranches(),
   ]);
-  const verifiedUser = sanitizeStoredUser(meRes.data?.data?.user);
+  const rawUser = meRes.data?.data?.user || meRes.data?.data;
+  const verifiedUser = sanitizeStoredUser(rawUser);
   if (!verifiedUser) return null;
 
-  const list = branchRes.data?.data?.branches;
-  const branches = Array.isArray(list) && list.length > 0 ? list : DEFAULT_BRANCHES;
-  const activeBranch = matchDefaultBranch(branches, verifiedUser.defaultBranchId);
+  const activeBranch = matchDefaultBranch(branches, verifiedUser.activeBranchId);
   return { user: verifiedUser, branches, activeBranch };
 }
 
@@ -58,66 +71,61 @@ export async function authenticateUser({ username, password }) {
     password: cleanPassword,
   });
 
-  const { accessToken, user: apiUser } = loginResponse.data?.data || {};
-  const verifiedUser = sanitizeStoredUser(apiUser);
+  const payload = loginResponse.data?.data || {};
+  const accessToken = payload.token || payload.accessToken;
+  const verifiedUser = sanitizeStoredUser(payload.user);
   if (!accessToken || !verifiedUser) {
     throw createAuthError(500, 'Respons login dari server tidak valid.');
   }
 
-  let branches = DEFAULT_BRANCHES;
-  try {
-    const branchRes = await apiClient.get('/branches', {
-      params: { isActive: true },
-    });
-    const list = branchRes.data?.data?.branches;
-    if (Array.isArray(list) && list.length > 0) {
-      branches = list;
-    }
-  } catch {
-    // Keep default branches fallback if branch fetch fails
-  }
+  // Persist token immediately so subsequent /branches call is authenticated
+  localStorage.setItem('ksu_access_token', accessToken);
+  const branches = await fetchBackendBranches();
 
   return {
     accessToken,
     user: verifiedUser,
     branches,
-    activeBranch: matchDefaultBranch(branches, verifiedUser.defaultBranchId),
+    activeBranch: matchDefaultBranch(branches, verifiedUser.activeBranchId),
   };
 }
 
 /**
- * Notify backend of logout when running against real API.
+ * Notify backend of logout when running against real API (optional endpoint).
  */
-export async function logoutUser(accessToken) {
-  if (!isMockApiEnabled() && accessToken) {
-    try {
-      await apiClient.post('/auth/logout', {});
-    } catch {
-      // Proceed with local session cleanup regardless of server logout result
-    }
-  }
+export async function logoutUser() {
+  // Backend JWT is stateless; session is cleared locally in AuthContext.
 }
 
 /**
  * Validate and resolve a branch switch against mock or backend API.
  */
 export async function resolveActiveBranch(branchId, branches) {
-  const targetId = Number(branchId);
-  if (!Number.isInteger(targetId) || targetId <= 0) {
+  if (branchId === null || branchId === undefined || String(branchId).trim() === '') {
     throw createAuthError(400, 'ID cabang tidak valid.');
   }
 
   if (isMockApiEnabled()) {
+    const targetId = Number(branchId);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      throw createAuthError(400, 'ID cabang tidak valid.');
+    }
     const foundBranch = branches.find((branch) => branch.id === targetId);
     if (!foundBranch) {
       throw createAuthError(404, 'Cabang tidak ditemukan.');
     }
-    return foundBranch;
+    return { branch: foundBranch, token: null, user: null };
   }
 
   const branchSwitchResponse = await apiClient.patch('/auth/active-branch', {
-    branchId: targetId,
+    branchId: String(branchId),
   });
-  const updatedBranch = branchSwitchResponse.data?.data?.activeBranch;
-  return branches.find((branch) => branch.id === targetId) || updatedBranch || null;
+  const switchData = branchSwitchResponse.data?.data || {};
+  const nextToken = switchData.token || null;
+  const nextUser = switchData.user ? sanitizeStoredUser(switchData.user) : null;
+  const resolvedId = switchData.activeBranchId || branchId;
+  const foundBranch =
+    branches.find((branch) => String(branch.id) === String(resolvedId)) || branches[0] || null;
+
+  return { branch: foundBranch, token: nextToken, user: nextUser };
 }

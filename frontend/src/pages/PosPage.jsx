@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Store } from 'lucide-react';
 import { useAuth } from '@/context/auth/AuthContext';
 import { useStore } from '@/context/store/StoreContext';
@@ -10,6 +11,8 @@ import { ReceiptModal } from '@/components/ReceiptModal';
 import { PosCatalogPanel } from '@/components/pos/PosCatalogPanel';
 import { PosCartPanel } from '@/components/pos/PosCartPanel';
 import { usePagination } from '@/hooks/ui/usePagination';
+import { isMockApiEnabled } from '@/hooks/auth/sessionHelpers';
+import { calculateDiscountsApi, fetchProductsApi } from '@/hooks/api/backendServices';
 import {
   calculateCartTotals,
   filterPosItems,
@@ -21,11 +24,13 @@ import { formatRupiah } from '@/lib/utils';
 const POS_ITEMS_PER_PAGE = 6;
 
 export function PosPage() {
+  const isMockMode = isMockApiEnabled();
   const { user, activeBranch } = useAuth();
   const {
     items,
     categories,
     discountRule,
+    customers,
     cart,
     posCheckout,
     updatePosCheckout,
@@ -36,16 +41,103 @@ export function PosPage() {
   } = useStore();
   const toast = useToast();
 
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('Semua');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get('search') || '';
+  const categoryFilter = searchParams.get('category') || 'Semua';
+
+  const updateFilters = (nextSearch, nextCategory) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextSearch) {
+      nextParams.set('search', nextSearch);
+    } else {
+      nextParams.delete('search');
+    }
+    if (nextCategory && nextCategory !== 'Semua') {
+      nextParams.set('category', nextCategory);
+    } else {
+      nextParams.delete('category');
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState(null);
+  const [backendProductIds, setBackendProductIds] = useState(null);
+  const [backendQuote, setBackendQuote] = useState(null);
+  const prevSearchRef = useRef(search);
 
-  const { customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
+  const { customerId, customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
+
+  useEffect(() => {
+    const searchChanged = prevSearchRef.current !== search;
+    prevSearchRef.current = search;
+
+    if (isMockMode || (categoryFilter === 'Semua' && !search.trim())) {
+      setBackendProductIds(null);
+      return undefined;
+    }
+
+    setBackendProductIds(null);
+    let cancelled = false;
+    const runFetch = () => {
+      fetchProductsApi({
+        category: categoryFilter,
+        search: search.trim() || undefined,
+        limit: 500,
+      })
+        .then((rows) => {
+          if (cancelled) return;
+          setBackendProductIds(new Set(rows.map((r) => String(r.product_id || r.productId))));
+        })
+        .catch(() => {
+          if (!cancelled) setBackendProductIds(null);
+        });
+    };
+
+    if (!searchChanged) {
+      runFetch();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const timer = setTimeout(runFetch, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isMockMode, categoryFilter, search]);
+
+  useEffect(() => {
+    if (isMockMode || cart.length === 0) {
+      setBackendQuote(null);
+      return undefined;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      calculateDiscountsApi({ customerType, customerId, items: cart })
+        .then((quote) => {
+          if (!cancelled) setBackendQuote(quote);
+        })
+        .catch(() => {
+          if (!cancelled) setBackendQuote(null);
+        });
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isMockMode, cart, customerType, customerId]);
 
   const branchId = activeBranch?.id || 1;
   const categoryTabs = ['Semua', ...categories.filter((c) => c.isActive).map((c) => c.name)];
-  const filteredItems = filterPosItems(items, { search, category: categoryFilter });
+  const localFilteredItems = filterPosItems(items, { search, category: categoryFilter });
+  const filteredItems = backendProductIds
+    ? items.filter((item) => item.isActive && backendProductIds.has(String(item.id)))
+    : localFilteredItems;
   const {
     currentPage,
     setPage,
@@ -53,7 +145,15 @@ export function PosPage() {
     paginatedItems,
   } = usePagination(filteredItems, POS_ITEMS_PER_PAGE);
 
-  const totals = calculateCartTotals(cart, customerType, discountRule);
+  const localTotals = calculateCartTotals(cart, customerType, discountRule);
+  const totals = backendQuote?.totals
+    ? {
+        subtotal: Number(backendQuote.totals.grossAmount ?? localTotals.subtotal),
+        discount: Number(backendQuote.totals.totalDiscountAmount ?? localTotals.discount),
+        total: Number(backendQuote.totals.amountDue ?? localTotals.total),
+        partnerFeeAmount: Number(backendQuote.totals.partnerFeeAmount ?? 0),
+      }
+    : localTotals;
   const activeCustomerConfig =
     CUSTOMER_TYPES.find((c) => c.id === customerType) || CUSTOMER_TYPES[0];
   const activeRates = getDiscountRatesForCustomer(customerType, discountRule);
@@ -96,12 +196,13 @@ export function PosPage() {
     setConfirmOpen(true);
   };
 
-  const handleConfirmCreate = () => {
+  const handleConfirmCreate = async () => {
     try {
-      const created = createTransaction({
+      const created = await createTransaction({
         branchId,
         branchName: activeBranch?.name || 'Cabang Utama',
         cashierName: user?.name || 'Kasir',
+        customerId: customerId || undefined,
         customerType,
         customerName,
         paymentMethod,
@@ -143,18 +244,17 @@ export function PosPage() {
           <PosCatalogPanel
             search={search}
             onSearchChange={(val) => {
-              setSearch(val);
+              updateFilters(val, categoryFilter);
               resetPage();
             }}
             categoryFilter={categoryFilter}
             onCategoryChange={(cat) => {
-              setCategoryFilter(cat);
+              updateFilters(search, cat);
               resetPage();
             }}
             categoryTabs={categoryTabs}
             onResetFilters={() => {
-              setSearch('');
-              setCategoryFilter('Semua');
+              updateFilters('', 'Semua');
               resetPage();
             }}
             filteredItems={filteredItems}
@@ -170,6 +270,7 @@ export function PosPage() {
 
           <PosCartPanel
             cart={cart}
+            customers={customers}
             posCheckout={posCheckout}
             onUpdateCheckout={updatePosCheckout}
             discountRule={discountRule}

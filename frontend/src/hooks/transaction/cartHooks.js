@@ -7,7 +7,13 @@ export function filterPosItems(items, { search = '', category = 'Semua' }) {
   const searchQuery = search.trim().toLowerCase();
   return items.filter((item) => {
     if (!item.isActive) return false;
-    if (category !== 'Semua' && item.category !== category) return false;
+    if (
+      category !== 'Semua' &&
+      item.category !== category &&
+      item.categoryName !== category
+    ) {
+      return false;
+    }
     if (!searchQuery) return true;
     return (
       item.name.toLowerCase().includes(searchQuery) ||

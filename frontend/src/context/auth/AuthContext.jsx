@@ -105,10 +105,18 @@ export function AuthProvider({ children }) {
   };
 
   const changeActiveBranch = async (branchId) => {
-    const nextBranch = await resolveActiveBranch(branchId, branches);
+    const result = await resolveActiveBranch(branchId, branches);
+    const nextBranch = result?.branch || result;
     if (nextBranch) {
       setActiveBranchState(nextBranch);
-      saveStoredSession({ activeBranch: nextBranch });
+      saveStoredSession({
+        ...(result?.token ? { accessToken: result.token } : {}),
+        ...(result?.user ? { user: result.user } : {}),
+        activeBranch: nextBranch,
+      });
+      if (result?.user) {
+        setUser(result.user);
+      }
     }
     return nextBranch;
   };
