@@ -13,6 +13,12 @@ export const NAV_ROUTES = [
     roles: ['admin'],
   },
   {
+    to: '/admin/analytics',
+    label: 'Analitik Lanjutan',
+    key: 'analytics',
+    roles: ['admin'],
+  },
+  {
     to: '/admin/inventory',
     label: 'Inventaris 3 Cabang',
     key: 'inventory',

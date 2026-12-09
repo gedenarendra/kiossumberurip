@@ -54,7 +54,7 @@ describe('Hooks: Best Case, Edge Case, Worst Case & Data Validation', () => {
     expect(sanitizeStoredUser(null)).toBeNull();
     expect(sanitizeStoredUser({ role: 'superadmin' })).toBeNull();
     expect(getNavItemsForRole('cashier').map((n) => n.key)).toEqual(['pos', 'transactions']);
-    expect(getNavItemsForRole('admin')).toHaveLength(6);
+    expect(getNavItemsForRole('admin')).toHaveLength(7);
 
     const session = await authenticateUser({ username: 'kasir01', password: 'password123' });
     expect(session.user.role).toBe('cashier');

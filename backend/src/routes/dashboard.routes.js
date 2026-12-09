@@ -14,6 +14,7 @@ const router = Router();
 // Semua endpoint dasbor: hanya pemilik (role admin di sistem ini).
 router.use(requireAuth, requireRole('admin'));
 
+router.get('/analytics', require('./analytics'));
 router.get('/summary', dashboardController.getSummary);
 router.get(
   '/restock-recommendations',

@@ -6,6 +6,7 @@ import {
   Boxes,
   Settings2,
   ClipboardList,
+  ChartColumn,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -16,6 +17,7 @@ const NAV_ICONS = {
   inventory: Boxes,
   master: Settings2,
   restock: ClipboardList,
+  analytics: ChartColumn,
 };
 
 const OPERATIONAL_KEYS = new Set(['pos', 'transactions']);

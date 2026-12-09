@@ -17,7 +17,14 @@ curl -s "$BASE/transactions?limit=3" -H "Authorization: Bearer $KT" | node -e "l
 echo '=== kasir1 list BR02 forbidden ==='
 curl -s -w '\nHTTP:%{http_code}\n' "$BASE/transactions?branchId=BR02&limit=1" -H "Authorization: Bearer $KT" | tail -3
 
-TXID=$(curl -s "$BASE/transactions?limit=1&search=TRX-BR01-20261205" -H "Authorization: Bearer $KT" | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>console.log(JSON.parse(s).data[0]?.transactionId||''))")
+# Ambil transaksi terbaru milik kasir (tanpa bergantung pada tanggal tertentu).
+TXID=$(curl -s "$BASE/transactions?limit=1" -H "Authorization: Bearer $KT" | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>{const j=JSON.parse(s);console.log(j.data[0]?.transactionId||'')})")
+
+if [ -z "$TXID" ]; then
+  echo 'SKIP: tidak ada transaksi untuk diuji detail (jalankan POST /transactions dulu)'
+  exit 0
+fi
+
 echo "=== kasir detail $TXID ==="
 curl -s "$BASE/transactions/$TXID" -H "Authorization: Bearer $KT" | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>{const j=JSON.parse(s);const d=j.data;console.log('ok',j.success,'net',d.totals.netAmount,'hasTotalCost',d.totals.totalCost!==undefined,'items',d.items.length)})"
 

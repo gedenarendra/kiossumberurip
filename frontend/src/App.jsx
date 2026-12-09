@@ -11,6 +11,7 @@ import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
 import { AdminInventoryPage } from "@/pages/AdminInventoryPage";
 import { AdminMasterPage } from "@/pages/AdminMasterPage";
 import { AdminRestockPage } from "@/pages/AdminRestockPage";
+import { AdminAnalyticsPage } from "@/pages/AdminAnalyticsPage";
 
 function RootRedirect() {
   const { isAuthenticated, user } = useAuth();
@@ -77,6 +78,14 @@ export function AppRoutes() {
             element={
               <ProtectedRoute allowedRoles={["admin"]}>
                 <AdminRestockPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/analytics"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <AdminAnalyticsPage />
               </ProtectedRoute>
             }
           />

@@ -65,7 +65,7 @@ async function listInventory({
       i.product_id,
       i.stock_qty,
       i.minimum_stock,
-      i.as_of_date,
+      to_char(i.as_of_date, 'YYYY-MM-DD') AS as_of_date,
       i.updated_at,
       p.product_name,
       p.category_name,
