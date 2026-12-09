@@ -78,10 +78,50 @@ const catalogBootstrapQuery = Joi.object({
   includeInventory: Joi.boolean().default(true),
 });
 
+const adjustInventoryBody = Joi.object({
+  branchId: branchIdOptional,
+  branch_id: branchIdOptional,
+  productId: Joi.string().trim().max(10).optional(),
+  product_id: Joi.string().trim().max(10).optional(),
+  delta: Joi.number().integer().invalid(0).optional(),
+  stockQty: Joi.number().integer().min(0).optional(),
+  stock_qty: Joi.number().integer().min(0).optional(),
+  reason: Joi.string()
+    .valid('adjustment', 'restock', 'transfer', 'initial')
+    .default('adjustment'),
+  note: Joi.string().trim().max(30).allow('', null).optional(),
+}).custom((value, helpers) => {
+  const branchId = value.branchId || value.branch_id;
+  const productId = value.productId || value.product_id;
+  const hasDelta = value.delta !== undefined;
+  const stockQty = value.stockQty ?? value.stock_qty;
+  const hasStockQty = stockQty !== undefined;
+
+  if (!branchId) {
+    return helpers.message('branchId wajib diisi');
+  }
+  if (!productId) {
+    return helpers.message('productId wajib diisi');
+  }
+  if (hasDelta === hasStockQty) {
+    return helpers.message('Kirim salah satu antara delta atau stockQty');
+  }
+
+  return {
+    branchId,
+    productId,
+    delta: hasDelta ? value.delta : undefined,
+    stockQty: hasStockQty ? stockQty : undefined,
+    reason: value.reason,
+    note: value.note ? value.note.trim() : null,
+  };
+});
+
 module.exports = {
   listWithSearchQuery,
   listCustomersQuery,
   listProductsQuery,
   listInventoryQuery,
   catalogBootstrapQuery,
+  adjustInventoryBody,
 };

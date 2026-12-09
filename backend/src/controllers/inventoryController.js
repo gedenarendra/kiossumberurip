@@ -4,55 +4,12 @@ const inventoryService = require('../services/inventoryService');
 const { success, error } = require('../utils/response');
 const { syntheticMeta } = require('../utils/syntheticMeta');
 const {
-  BRANCH_IDS,
-  normalizeBranchId,
   enrichBranchFields,
+  resolveBranchScopeForUser,
 } = require('../utils/branchCompat');
 
 function resolveBranchScope(user, queryBranchId) {
-  const branchFromQuery = normalizeBranchId(queryBranchId);
-
-  if (user.role === 'cashier') {
-    const activeBranchId = normalizeBranchId(user.activeBranchId);
-    const homeBranchId = normalizeBranchId(user.branchId);
-
-    if (!activeBranchId && !homeBranchId) {
-      return {
-        ok: false,
-        status: 428,
-        code: 'ACTIVE_BRANCH_REQUIRED',
-        message:
-          'Cabang aktif belum dipilih. Gunakan PATCH /api/v1/auth/active-branch',
-      };
-    }
-
-    const effectiveBranch = activeBranchId || homeBranchId;
-
-    if (branchFromQuery && branchFromQuery !== effectiveBranch) {
-      return {
-        ok: false,
-        status: 403,
-        code: 'BRANCH_NOT_ALLOWED',
-        message: 'Kasir hanya dapat melihat inventori cabang yang diizinkan',
-      };
-    }
-
-    return { ok: true, branchId: effectiveBranch };
-  }
-
-  if (branchFromQuery) {
-    if (!BRANCH_IDS.has(branchFromQuery)) {
-      return {
-        ok: false,
-        status: 400,
-        code: 'INVALID_BRANCH',
-        message: 'branchId tidak valid',
-      };
-    }
-    return { ok: true, branchId: branchFromQuery };
-  }
-
-  return { ok: true, branchId: null };
+  return resolveBranchScopeForUser(user, queryBranchId, { write: false });
 }
 
 async function listInventory(req, res, next) {
@@ -95,4 +52,42 @@ async function listInventory(req, res, next) {
   }
 }
 
-module.exports = { listInventory };
+async function adjustInventory(req, res, next) {
+  try {
+    const body = req.body;
+    const scope = resolveBranchScopeForUser(req.user, body.branchId, {
+      requireForAdmin: true,
+      write: true,
+    });
+
+    if (!scope.ok) {
+      return error(res, {
+        status: scope.status,
+        code: scope.code,
+        message: scope.message,
+      });
+    }
+
+    const result = await inventoryService.adjustInventory({
+      branchId: scope.branchId,
+      productId: body.productId,
+      delta: body.delta,
+      stockQty: body.stockQty,
+      reason: body.reason,
+      note: body.note,
+      user: req.user,
+    });
+
+    return success(res, result, {
+      meta: syntheticMeta({
+        branchId: result.branchId,
+        branchNumericId: result.branchNumericId,
+        productId: result.productId,
+      }),
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = { listInventory, adjustInventory };

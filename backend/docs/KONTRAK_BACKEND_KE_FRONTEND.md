@@ -148,6 +148,7 @@ Kasir **boleh** transaksi tanpa PATCH cabang jika `branchId` home sudah ada di J
 | Method | Path | Catatan |
 |--------|------|---------|
 | GET | `/inventory` | Query: `category` / `categoryName` (sama aturan seperti `/products`), `search`, `productId` (eksak), `lowStockOnly`, `limit`, `offset`; `branchId` numerik atau `BR0x` (kasir: cabang efektif; admin opsional) |
+| POST | `/inventory/adjust` | **Admin saja** — penyesuaian stok manual (`branchId`, `productId`, `delta` atau `stockQty`, opsional `reason`, `note`); mencatat log `stock_movements` |
 | GET | `/catalog/bootstrap` | Satu panggilan: profil, cabang, kategori POS+master, produk, layanan, inventori cabang aktif; query `productLimit`, `inventoryLimit`, `includeInventory` (default true) |
 | POST | `/discounts/calculate` | Preview keranjang |
 | POST | `/transactions` | Bayar (201) |
@@ -315,7 +316,7 @@ Status draf: `draft` → `approved` | `rejected` | `ordered`. Hanya `draft` yang
 | Proxy **GenAI** / FastAPI | Tahap 11 — chatbot belum di backend |
 | `GET …/stock_risk_classification` | CSV DS ada; endpoint belum |
 | Embed **Streamlit** | Keputusan tim / tahap 12 |
-| Restock → **update stok** otomatis | Tidak ada; inventori hanya berubah lewat `POST /transactions` |
+| Restock → **update stok** otomatis | Tidak ada; inventori berubah lewat `POST /transactions` atau koreksi manual `POST /inventory/adjust` (admin) |
 | Refund / void transaksi | Tidak ada endpoint |
 | Deploy staging URL tetap | Setelah tahap 15–16; sementara `localhost` |
 

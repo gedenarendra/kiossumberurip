@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Minus } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -16,14 +16,17 @@ import { cn, getStockRiskBadgeClass } from '@/lib/utils';
 const ITEMS_PER_PAGE = 7;
 
 export function AdminInventoryPage() {
-  const { branches } = useAuth();
+  const { branches, activeBranch } = useAuth();
   const { items, stepItemStock } = useStore();
   const toast = useToast();
 
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState('Semua');
+  const [adjustingKey, setAdjustingKey] = useState(null);
 
-  const spareparts = filterInventorySpareparts(items, branches, { search, riskFilter });
+  const visibleBranches = activeBranch ? [activeBranch] : branches.slice(0, 1);
+
+  const spareparts = filterInventorySpareparts(items, visibleBranches, { search, riskFilter });
   const {
     currentPage,
     setPage,
@@ -31,21 +34,29 @@ export function AdminInventoryPage() {
     paginatedItems: paginatedSpareparts,
   } = usePagination(spareparts, ITEMS_PER_PAGE);
 
+  useEffect(() => {
+    resetPage();
+  }, [activeBranch?.id]);
+
   const riskCounts = { kritis: 0, waspada: 0, aman: 0 };
   for (const item of items) {
     if (item.category === 'Jasa') continue;
-    for (const branch of branches) {
+    for (const branch of visibleBranches) {
       const risk = getStockRiskStatus(item.stockByBranch[branch.id] ?? 0, item.minStock, item.category);
       riskCounts[risk] += 1;
     }
   }
 
-  const handleStepStock = (item, branchId, delta) => {
+  const handleStepStock = async (item, branchId, delta) => {
+    const key = `${item.id}:${branchId}`;
+    setAdjustingKey(key);
     try {
-      const nextQty = stepItemStock(item.id, branchId, delta);
+      const nextQty = await stepItemStock(item.id, branchId, delta);
       toast.success(`Stok ${item.name} diperbarui menjadi ${nextQty} ${item.unit}.`);
     } catch (err) {
       toast.error(err?.message || 'Gagal memperbarui stok.');
+    } finally {
+      setAdjustingKey(null);
     }
   };
 
@@ -53,8 +64,8 @@ export function AdminInventoryPage() {
     <Layout>
       <div className="space-y-5">
         <PageHeader
-          title="Inventaris 3 Cabang"
-          description="Pantau dan sesuaikan stok fisik suku cadang di Padang Kerta, Jl. Nenas, dan Paye."
+          title={activeBranch ? `Inventaris ${activeBranch.address || activeBranch.name}` : 'Inventaris Cabang'}
+          description="Pantau dan sesuaikan stok fisik suku cadang pada cabang yang sedang aktif di navbar."
         />
 
         {/* Risk Summary Pills */}
@@ -141,7 +152,7 @@ export function AdminInventoryPage() {
                 <tr>
                   <th className="px-4 py-3">SKU &amp; Nama Barang</th>
                   <th className="px-4 py-3 text-center">Min. Stok</th>
-                  {branches.map((b) => (
+                  {visibleBranches.map((b) => (
                     <th key={b.id} className="px-4 py-3 text-center">
                       {b.address}
                     </th>
@@ -158,16 +169,17 @@ export function AdminInventoryPage() {
                     <td className="px-4 py-3 text-center text-xs font-medium tabular-nums text-light-on-surface-variant">
                       {item.minStock} {item.unit}
                     </td>
-                    {branches.map((branch) => {
+                    {visibleBranches.map((branch) => {
                       const stock = Number(item.stockByBranch[branch.id] ?? 0);
                       const risk = getStockRiskStatus(stock, item.minStock, item.category);
+                      const isAdjusting = adjustingKey === `${item.id}:${branch.id}`;
                       return (
                         <td key={branch.id} className="px-4 py-3">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleStepStock(item, branch.id, -1)}
-                              disabled={stock <= 0}
+                              disabled={isAdjusting || stock <= 0}
                               aria-label={`Kurangi stok ${item.name} di ${branch.address}`}
                               className="flex h-8 w-8 items-center justify-center rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container disabled:opacity-40"
                             >
@@ -184,8 +196,9 @@ export function AdminInventoryPage() {
                             <button
                               type="button"
                               onClick={() => handleStepStock(item, branch.id, 1)}
+                              disabled={isAdjusting}
                               aria-label={`Tambah stok ${item.name} di ${branch.address}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container disabled:opacity-40"
                             >
                               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>

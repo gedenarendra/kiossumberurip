@@ -4,7 +4,10 @@ import { Wrench, LogOut, Store, HelpCircle, Menu, X } from "lucide-react";
 import { useAuth } from "@/context/auth/AuthContext";
 import { useToast } from "@/context/toast/ToastContext";
 import { useStore } from "@/context/store/StoreContext";
-import { getNavItemsForRole } from "@/hooks/auth/sessionHelpers";
+import {
+  getEmployeeTypeLabel,
+  getNavItemsForRole,
+} from "@/hooks/auth/sessionHelpers";
 import { setActiveBranchRequiredHandler } from "@/lib/api";
 import { ChatbotWidget } from "@/components/ChatbotWidget";
 import { SidebarNav } from "@/components/layout/SidebarNav";
@@ -177,30 +180,32 @@ export function Layout({ children }) {
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
-            <div className="flex min-h-9.5 items-center gap-2 rounded-lg border border-accent/40 bg-shell-surface px-3 py-1">
-              <Store
-                className="h-4 w-4 shrink-0 text-accent"
-                aria-hidden="true"
-              />
-              <select
-                ref={branchSelectRef}
-                aria-label="Cabang aktif"
-                value={activeBranch?.id || 1}
-                disabled={switchingBranch}
-                onChange={handleBranchChange}
-                className="max-w-36 bg-transparent text-xs font-semibold text-on-shell focus:outline-none sm:max-w-52"
-              >
-                {activeBranches.map((b) => (
-                  <option
-                    key={b.id}
-                    value={b.id}
-                    className="bg-shell text-on-shell"
-                  >
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {isAdmin && (
+              <div className="flex min-h-9.5 items-center gap-2 rounded-lg border border-accent/40 bg-shell-surface px-3 py-1">
+                <Store
+                  className="h-4 w-4 shrink-0 text-accent"
+                  aria-hidden="true"
+                />
+                <select
+                  ref={branchSelectRef}
+                  aria-label="Cabang aktif"
+                  value={activeBranch?.id || 1}
+                  disabled={switchingBranch}
+                  onChange={handleBranchChange}
+                  className="max-w-36 bg-transparent text-xs font-semibold text-on-shell focus:outline-none sm:max-w-52"
+                >
+                  {activeBranches.map((b) => (
+                    <option
+                      key={b.id}
+                      value={b.id}
+                      className="bg-shell text-on-shell"
+                    >
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <button
               type="button"
@@ -228,7 +233,7 @@ export function Layout({ children }) {
                   {user?.name}
                 </p>
                 <p className="text-[11px] text-shell-muted">
-                  {isAdmin ? "Admin / Pemilik" : "Kasir"}
+                  {getEmployeeTypeLabel(user, activeBranch)}
                 </p>
               </div>
               <button

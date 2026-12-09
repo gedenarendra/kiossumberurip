@@ -10,13 +10,16 @@ const {
   normalizeBranchId,
   branchCodeToNumeric,
   enrichBranchFields,
+  resolveLockedBranchForUser,
 } = require('../utils/branchCompat');
 
 function buildTokenPayload(user) {
-  const activeBranchId = normalizeBranchId(
-    user.active_branch_id || user.activeBranchId
-  );
-  const homeBranchId = normalizeBranchId(user.branch_id || user.branchId);
+  const lockedBranchId = resolveLockedBranchForUser(user);
+  const homeBranchId =
+    lockedBranchId || normalizeBranchId(user.branch_id || user.branchId);
+  const activeBranchId =
+    lockedBranchId ||
+    normalizeBranchId(user.active_branch_id || user.activeBranchId);
 
   return {
     sub: user.user_id,
@@ -34,8 +37,10 @@ function signAccessToken(payload) {
 }
 
 function publicUser(row) {
-  const homeBranchId = normalizeBranchId(row.branch_id);
-  const activeBranchId = normalizeBranchId(row.active_branch_id);
+  const lockedBranchId = resolveLockedBranchForUser(row);
+  const homeBranchId = lockedBranchId || normalizeBranchId(row.branch_id);
+  const activeBranchId =
+    lockedBranchId || normalizeBranchId(row.active_branch_id);
   const homeNumeric = branchCodeToNumeric(homeBranchId);
   const activeNumeric = branchCodeToNumeric(activeBranchId);
   const homeFields = enrichBranchFields(homeBranchId);
@@ -123,7 +128,7 @@ async function login({ username, password }) {
     [username]
   );
 
-  const user = rows[0];
+  let user = rows[0];
 
   if (!user) {
     throw Object.assign(new Error('Username atau password salah'), {
@@ -148,6 +153,40 @@ async function login({ username, password }) {
     });
   }
 
+  if (user.role !== 'admin') {
+    const lockedBranchId = resolveLockedBranchForUser(user);
+    if (!lockedBranchId) {
+      throw Object.assign(
+        new Error('Akun karyawan belum ditetapkan ke lokasi. Hubungi admin.'),
+        {
+          status: 403,
+          code: 'EMPLOYEE_LOCATION_REQUIRED',
+        }
+      );
+    }
+
+    if (normalizeBranchId(user.active_branch_id) !== lockedBranchId) {
+      const updated = await pool.query(
+        `UPDATE users
+         SET active_branch_id = $2,
+             updated_at = NOW()
+         WHERE user_id = $1
+         RETURNING
+           user_id,
+           username,
+           full_name,
+           role,
+           branch_id,
+           active_branch_id,
+           is_active`,
+        [user.user_id, lockedBranchId]
+      );
+      if (updated.rows[0]) {
+        user = updated.rows[0];
+      }
+    }
+  }
+
   const token = signAccessToken(buildTokenPayload(user));
 
   return {
@@ -168,21 +207,21 @@ async function setActiveBranch(userId, branchId) {
     });
   }
 
-  if (user.role === 'cashier') {
-    if (!user.branch_id) {
+  if (user.role !== 'admin') {
+    const lockedBranchId = resolveLockedBranchForUser(user);
+    if (!lockedBranchId) {
       throw Object.assign(
-        new Error('Akun kasir belum ditetapkan ke cabang. Hubungi admin.'),
+        new Error('Akun karyawan belum ditetapkan ke lokasi. Hubungi admin.'),
         {
           status: 403,
-          code: 'CASHIER_NO_HOME_BRANCH',
+          code: 'EMPLOYEE_LOCATION_REQUIRED',
         }
       );
     }
 
-    const homeBranchId = normalizeBranchId(user.branch_id);
-    if (homeBranchId !== normalizedBranchId) {
+    if (lockedBranchId !== normalizedBranchId) {
       throw Object.assign(
-        new Error('Kasir hanya dapat memilih cabang yang ditugaskan'),
+        new Error('Karyawan hanya dapat mengakses lokasi yang ditugaskan'),
         {
           status: 403,
           code: 'BRANCH_NOT_ALLOWED',

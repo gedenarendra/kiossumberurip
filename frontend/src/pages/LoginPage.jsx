@@ -1,28 +1,28 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Wrench, AlertCircle, Loader2, Eye, EyeOff, LogIn } from 'lucide-react';
-import { useAuth, DEFAULT_BRANCHES } from '@/context/auth/AuthContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Wrench, AlertCircle, Loader2, Eye, EyeOff, LogIn } from "lucide-react";
+import { useAuth, DEFAULT_BRANCHES } from "@/context/auth/AuthContext";
+import { useToast } from "@/context/toast/ToastContext";
 
 export function LoginPage() {
-  const isMockApi = import.meta.env.VITE_USE_MOCK_API === 'true';
+  const isMockApi = import.meta.env.VITE_USE_MOCK_API === "true";
   const { login } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setErrorMessage('');
+    setErrorMessage("");
 
     const cleanUsername = username.trim();
     if (!cleanUsername || !password) {
-      setErrorMessage('Username dan password wajib diisi.');
+      setErrorMessage("Username dan password wajib diisi.");
       return;
     }
 
@@ -30,11 +30,13 @@ export function LoginPage() {
     try {
       const loggedInUser = await login({ username: cleanUsername, password });
       toast.success(`Selamat datang, ${loggedInUser.name}!`);
-      navigate(loggedInUser.role === 'admin' ? '/admin/dashboard' : '/pos', {
+      navigate(loggedInUser.role === "admin" ? "/admin/dashboard" : "/pos", {
         replace: true,
       });
     } catch (err) {
-      setErrorMessage(err?.message || 'Gagal masuk. Periksa kembali kredensial Anda.');
+      setErrorMessage(
+        err?.message || "Gagal masuk. Periksa kembali kredensial Anda.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -42,8 +44,8 @@ export function LoginPage() {
 
   const fillDemoAccount = (demoUsername) => {
     setUsername(demoUsername);
-    setPassword('password123');
-    setErrorMessage('');
+    setPassword("password123");
+    setErrorMessage("");
   };
 
   return (
@@ -60,37 +62,48 @@ export function LoginPage() {
                 <p className="font-headline text-lg font-bold text-on-shell leading-tight">
                   Kios Sumber Urip
                 </p>
-                <p className="text-xs text-shell-muted">Sistem Kasir &amp; Inventaris Bengkel</p>
+                <p className="text-xs text-shell-muted">
+                  Sistem Kasir &amp; Inventaris Bengkel
+                </p>
               </div>
             </div>
 
             <div className="flex flex-col gap-2">
               <h1 className="font-headline text-2xl sm:text-4xl font-extrabold tracking-tight text-on-shell">
-                Kelola Kasir, Stok 3 Cabang, dan Analitik Bengkel dalam Satu Layar.
+                Kelola Kasir, Stok 3 Cabang, dan Analitik Bengkel dalam Satu
+                Layar.
               </h1>
               <p className="text-sm text-shell-muted max-w-prose">
-                Dirancang khusus untuk kecepatan transaksi suku cadang &amp; jasa servis di Padang
-                Kerta, Jalan Nenas, dan Paye.
+                Dirancang khusus untuk kecepatan transaksi suku cadang &amp;
+                jasa servis di Padang Kerta, Jalan Nenas, dan Paye.
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2 pt-6 border-t border-shell-surface">
             <div className="bg-shell-surface rounded-lg p-3">
-              <p className="text-[11px] font-semibold text-shell-muted">Cabang Aktif</p>
+              <p className="text-[11px] font-semibold text-shell-muted">
+                Cabang Aktif
+              </p>
               <p className="font-headline text-base font-bold text-on-shell tabular-nums mt-0.5">
                 {DEFAULT_BRANCHES.length} Lokasi
               </p>
             </div>
             <div className="bg-shell-surface rounded-lg p-3">
-              <p className="text-[11px] font-semibold text-shell-muted">Diskon Rekanan</p>
+              <p className="text-[11px] font-semibold text-shell-muted">
+                Diskon Rekanan
+              </p>
               <p className="font-headline text-base font-bold text-accent tabular-nums mt-0.5">
                 10% Part
               </p>
             </div>
             <div className="bg-shell-surface rounded-lg p-3">
-              <p className="text-[11px] font-semibold text-shell-muted">Asisten</p>
-              <p className="font-headline text-base font-bold text-on-shell mt-0.5">Siaga POS</p>
+              <p className="text-[11px] font-semibold text-shell-muted">
+                Asisten
+              </p>
+              <p className="font-headline text-base font-bold text-on-shell mt-0.5">
+                Siaga POS
+              </p>
             </div>
           </div>
         </section>
@@ -102,7 +115,8 @@ export function LoginPage() {
               Masuk ke Sistem
             </h2>
             <p className="text-sm text-light-on-surface-variant mt-1">
-              Akses otomatis disesuaikan dengan peran Anda (Kasir ke POS, Admin ke Dasbor).
+              Akses otomatis disesuaikan dengan peran Anda (Kasir ke POS, Admin
+              ke Dasbor).
             </p>
           </div>
 
@@ -111,14 +125,24 @@ export function LoginPage() {
               role="alert"
               className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-light-error-container p-3 text-sm text-light-on-error-container"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
               <span>{errorMessage}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+          <form
+            onSubmit={handleSubmit}
+            className="flex flex-col gap-4"
+            noValidate
+          >
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="username" className="text-xs font-semibold text-light-on-surface">
+              <label
+                htmlFor="username"
+                className="text-xs font-semibold text-light-on-surface"
+              >
                 Username
               </label>
               <input
@@ -134,14 +158,17 @@ export function LoginPage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="password" className="text-xs font-semibold text-light-on-surface">
+              <label
+                htmlFor="password"
+                className="text-xs font-semibold text-light-on-surface"
+              >
                 Password
               </label>
               <div className="relative flex items-center">
                 <input
                   id="password"
                   name="password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -150,7 +177,11 @@ export function LoginPage() {
                 />
                 <button
                   type="button"
-                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  aria-label={
+                    showPassword
+                      ? "Sembunyikan kata sandi"
+                      : "Tampilkan kata sandi"
+                  }
                   onClick={() => setShowPassword((prev) => !prev)}
                   className="absolute right-2.5 flex min-h-9 min-w-9 items-center justify-center rounded-md text-light-outline hover:text-light-on-surface"
                 >
@@ -170,7 +201,10 @@ export function LoginPage() {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
                   <span>Memproses...</span>
                 </>
               ) : (
@@ -191,14 +225,14 @@ export function LoginPage() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => fillDemoAccount('kasir01')}
+                    onClick={() => fillDemoAccount("kasir01")}
                     className="rounded-md border border-light-outline-variant bg-light-surface px-2.5 py-1 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container"
                   >
                     Isi Akun Kasir
                   </button>
                   <button
                     type="button"
-                    onClick={() => fillDemoAccount('admin01')}
+                    onClick={() => fillDemoAccount("admin01")}
                     className="rounded-md border border-light-outline-variant bg-light-surface px-2.5 py-1 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container"
                   >
                     Isi Akun Admin

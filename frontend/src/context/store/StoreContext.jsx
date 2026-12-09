@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { useAuth } from "@/context/auth/AuthContext";
 import { isMockApiEnabled } from "@/hooks/auth/sessionHelpers";
 import {
+  adjustInventoryApi,
   createRestockDraftApi,
   createRestockFromRecommendationsApi,
   createTransactionApi,
@@ -267,11 +268,34 @@ export function StoreProvider({ children }) {
     return cancelled;
   };
 
-  const adjustBranchStock = (itemId, branchId, nextQty) => {
+  const adjustBranchStock = async (itemId, branchId, nextQty) => {
+    if (!isMockApiEnabled()) {
+      const updated = await adjustInventoryApi({
+        branchId,
+        productId: itemId,
+        stockQty: nextQty,
+      });
+      const resolvedQty = Number(updated?.stockQty ?? updated?.stock_qty ?? nextQty);
+      setItems((prev) => setBranchStock(prev, itemId, branchId, resolvedQty));
+      return resolvedQty;
+    }
+
     saveItems(setBranchStock(items, itemId, branchId, nextQty));
+    return nextQty;
   };
 
-  const stepItemStock = (itemId, branchId, delta) => {
+  const stepItemStock = async (itemId, branchId, delta) => {
+    if (!isMockApiEnabled()) {
+      const updated = await adjustInventoryApi({
+        branchId,
+        productId: itemId,
+        delta,
+      });
+      const nextQty = Number(updated?.stockQty ?? updated?.stock_qty ?? 0);
+      setItems((prev) => setBranchStock(prev, itemId, branchId, nextQty));
+      return nextQty;
+    }
+
     const { nextQty, nextItems } = stepBranchStock(
       items,
       itemId,

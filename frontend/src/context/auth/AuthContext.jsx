@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { setUnauthorizedHandler } from '@/lib/api';
-import { DEFAULT_BRANCHES, isMockApiEnabled } from '@/hooks/auth/sessionHelpers';
+import {
+  DEFAULT_BRANCHES,
+  isBranchLockedUser,
+  isMockApiEnabled,
+  matchDefaultBranch,
+} from '@/hooks/auth/sessionHelpers';
 import {
   authenticateUser,
   fetchInitialSession,
@@ -80,12 +85,14 @@ export function AuthProvider({ children }) {
   const login = async (credentials) => {
     const result = await authenticateUser(credentials);
     const resolvedBranches = isMockApiEnabled() ? branches : result.branches;
-    const resolvedActive =
-      resolvedBranches.find(
-        (b) => b.id === result.user.defaultBranchId && b.isActive !== false
-      ) ||
-      resolvedBranches.find((b) => b.isActive !== false) ||
-      result.activeBranch;
+    const locked = isBranchLockedUser(result.user);
+    const resolvedActive = locked
+      ? matchDefaultBranch(resolvedBranches, result.user.defaultBranchId)
+      : resolvedBranches.find(
+          (b) => b.id === result.user.defaultBranchId && b.isActive !== false
+        ) ||
+        resolvedBranches.find((b) => b.isActive !== false) ||
+        result.activeBranch;
 
     saveStoredSession({
       accessToken: result.accessToken,
@@ -105,6 +112,9 @@ export function AuthProvider({ children }) {
   };
 
   const changeActiveBranch = async (branchId) => {
+    if (isBranchLockedUser(user)) {
+      throw new Error('Karyawan hanya dapat mengakses lokasi yang ditugaskan.');
+    }
     const result = await resolveActiveBranch(branchId, branches);
     const nextBranch = result?.branch || result;
     if (nextBranch) {

@@ -25,15 +25,21 @@ async function getCatalogBootstrap(user, options = {}) {
 
   const categoriesPos = categoryService.listPosCategories();
   const categoriesMaster = await categoryService.listCategories();
-  const branches = await branchService.listBranches();
-
-  const products = await productService.listProducts({ limit: productLimit });
-  const services = await productService.listServices({ limit: productLimit });
+  const allBranches = await branchService.listBranches();
 
   const effectiveBranchId = resolveEffectiveBranchForUser({
+    role: profile.role,
     branchId: profile.branchId,
     activeBranchId: profile.activeBranchId,
   });
+
+  const branches =
+    profile.role !== 'admin' && effectiveBranchId
+      ? allBranches.filter((b) => b.branchId === effectiveBranchId)
+      : allBranches;
+
+  const products = await productService.listProducts({ limit: productLimit });
+  const services = await productService.listServices({ limit: productLimit });
 
   let inventory = [];
   if (includeInventory && effectiveBranchId) {

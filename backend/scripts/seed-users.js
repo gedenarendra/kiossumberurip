@@ -19,30 +19,34 @@ const users = [
     fullName: 'Administrator Kios',
     role: 'admin',
     branchId: null,
+    activeBranchId: null,
   },
   {
     username: 'kasir1',
     email: 'kasir1@kiossumberurip.com',
     password: 'Kasir123!',
-    fullName: 'Kasir 1',
+    fullName: 'Kasir Padang Kerta',
     role: 'cashier',
     branchId: 'BR01',
+    activeBranchId: 'BR01',
   },
   {
     username: 'kasir2',
     email: 'kasir2@kiossumberurip.com',
     password: 'Kasir123!',
-    fullName: 'Kasir 2',
+    fullName: 'Kasir Jalan Nenas',
     role: 'cashier',
     branchId: 'BR02',
+    activeBranchId: 'BR02',
   },
   {
     username: 'kasir3',
     email: 'kasir3@kiossumberurip.com',
     password: 'Kasir123!',
-    fullName: 'Kasir 3',
+    fullName: 'Kasir Paye',
     role: 'cashier',
     branchId: 'BR03',
+    activeBranchId: 'BR03',
   },
 ];
 
@@ -59,14 +63,16 @@ async function seedUsers() {
           full_name,
           role,
           branch_id,
+          active_branch_id,
           is_active
         )
-        VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
         ON CONFLICT (username) DO UPDATE SET
           email = EXCLUDED.email,
           full_name = EXCLUDED.full_name,
           role = EXCLUDED.role,
           branch_id = EXCLUDED.branch_id,
+          active_branch_id = EXCLUDED.active_branch_id,
           is_active = TRUE`,
         [
           user.username,
@@ -75,6 +81,7 @@ async function seedUsers() {
           user.fullName,
           user.role,
           user.branchId,
+          user.activeBranchId,
         ]
       );
 

@@ -3,123 +3,26 @@
 const transactionService = require('../services/transactionService');
 const { success, error } = require('../utils/response');
 const { syntheticMeta } = require('../utils/syntheticMeta');
-const { BRANCH_IDS, normalizeBranchId } = require('../utils/branchCompat');
+const {
+  resolveLockedBranchForUser,
+  resolveBranchScopeForUser,
+} = require('../utils/branchCompat');
 
 function resolveBranchScope(user, queryBranchId, type = 'read') {
-  const branchFromQuery = normalizeBranchId(queryBranchId);
-
-  if (user.role === 'cashier') {
-    const activeBranchId = normalizeBranchId(user.activeBranchId);
-    const homeBranchId = normalizeBranchId(user.branchId);
-
-    if (!activeBranchId && !homeBranchId) {
-      return {
-        ok: false,
-        status: 428,
-        code: 'ACTIVE_BRANCH_REQUIRED',
-        message:
-          'Cabang aktif belum dipilih. Gunakan PATCH /api/v1/auth/active-branch',
-      };
-    }
-
-    const effectiveBranch = activeBranchId || homeBranchId;
-
-    if (branchFromQuery && branchFromQuery !== effectiveBranch) {
-      return {
-        ok: false,
-        status: 403,
-        code: 'BRANCH_NOT_ALLOWED',
-        message:
-          type === 'write'
-            ? 'Kasir hanya dapat transaksi di cabang yang diizinkan'
-            : 'Kasir hanya dapat melihat transaksi cabang yang diizinkan',
-      };
-    }
-
-    return { ok: true, branchId: effectiveBranch };
-  }
-
-  if (branchFromQuery) {
-    if (!BRANCH_IDS.has(branchFromQuery)) {
-      return {
-        ok: false,
-        status: 400,
-        code: 'INVALID_BRANCH',
-        message: 'branchId tidak valid',
-      };
-    }
-    return { ok: true, branchId: branchFromQuery };
-  }
-
-  return { ok: true, branchId: null };
+  return resolveBranchScopeForUser(user, queryBranchId, {
+    write: type === 'write',
+  });
 }
 
 function resolveBranchForTransaction(user, bodyBranchId) {
-  const requested = normalizeBranchId(bodyBranchId);
-
-  if (user.role === 'cashier') {
-    const activeBranchId = normalizeBranchId(user.activeBranchId);
-    const homeBranchId = normalizeBranchId(user.branchId);
-
-    if (!activeBranchId && !homeBranchId) {
-      return {
-        ok: false,
-        status: 428,
-        code: 'ACTIVE_BRANCH_REQUIRED',
-        message:
-          'Cabang aktif belum dipilih. Gunakan PATCH /api/v1/auth/active-branch',
-      };
-    }
-
-    const effectiveBranch = activeBranchId || homeBranchId;
-
-    if (requested && requested !== effectiveBranch) {
-      return {
-        ok: false,
-        status: 403,
-        code: 'BRANCH_NOT_ALLOWED',
-        message: 'Kasir hanya dapat transaksi di cabang yang diizinkan',
-      };
-    }
-
-    return { ok: true, branchId: effectiveBranch };
-  }
-
-  const branchId =
-    requested ||
-    normalizeBranchId(user.activeBranchId) ||
-    normalizeBranchId(user.branchId);
-
-  if (!branchId) {
-    return {
-      ok: false,
-      status: 400,
-      code: 'BRANCH_REQUIRED',
-      message: 'branchId wajib untuk admin jika cabang aktif belum dipilih',
-    };
-  }
-
-  if (!BRANCH_IDS.has(branchId)) {
-    return {
-      ok: false,
-      status: 400,
-      code: 'INVALID_BRANCH',
-      message: 'branchId tidak valid',
-    };
-  }
-
-  return { ok: true, branchId };
+  return resolveBranchScopeForUser(user, bodyBranchId, {
+    requireForAdmin: true,
+    write: true,
+  });
 }
 
 function receiptBranchScope(user) {
-  if (user.role === 'cashier') {
-    return (
-      normalizeBranchId(user.activeBranchId) ||
-      normalizeBranchId(user.branchId) ||
-      null
-    );
-  }
-  return null;
+  return resolveLockedBranchForUser(user);
 }
 
 async function createTransaction(req, res, next) {
@@ -199,12 +102,7 @@ async function listTransactions(req, res, next) {
 async function getTransaction(req, res, next) {
   try {
     const { transactionId } = req.params;
-    const branchScope =
-      req.user.role === 'cashier'
-        ? normalizeBranchId(req.user.activeBranchId) ||
-          normalizeBranchId(req.user.branchId) ||
-          null
-        : null;
+    const branchScope = resolveLockedBranchForUser(req.user);
 
     const detail = await transactionService.getTransactionById(transactionId, {
       branchScope,

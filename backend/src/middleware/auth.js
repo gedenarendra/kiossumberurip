@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 
 const env = require('../config/env');
 const { error } = require('../utils/response');
+const { resolveLockedBranchForUser } = require('../utils/branchCompat');
 
 // Mengambil token dari Authorization header.
 function extractToken(req) {
@@ -78,7 +79,8 @@ function requireActiveBranch({ adminOptional = false } = {}) {
       });
     }
 
-    const activeBranchId = req.user.activeBranchId || null;
+    const activeBranchId =
+      resolveLockedBranchForUser(req.user) || req.user.activeBranchId || null;
 
     if (req.user.role === 'admin' && adminOptional) {
       req.activeBranchId = activeBranchId;

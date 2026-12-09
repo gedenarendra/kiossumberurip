@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardPlus, Check, Trash2 } from 'lucide-react';
+import { ClipboardPlus, Check, Sparkles, Trash2 } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -8,17 +8,20 @@ import { usePagination } from '@/hooks/ui/usePagination';
 import { useAuth } from '@/context/auth/AuthContext';
 import { useStore } from '@/context/store/StoreContext';
 import { useToast } from '@/context/toast/ToastContext';
+import { isMockApiEnabled } from '@/hooks/auth/sessionHelpers';
 import { RESTOCK_STATUS_STYLES } from '@/data/appConfig';
 import { cn } from '@/lib/utils';
 
 const ITEMS_PER_PAGE = 7;
 
 export function AdminRestockPage() {
+  const isMockMode = isMockApiEnabled();
   const { branches } = useAuth();
   const {
     items,
     restockDrafts,
     createRestockDraft,
+    createRestockFromRecommendations,
     updateRestockStatus,
     deleteRestockDraft,
   } = useStore();
@@ -31,6 +34,7 @@ export function AdminRestockPage() {
   const [qty, setQty] = useState('10');
   const [supplier, setSupplier] = useState('');
   const [note, setNote] = useState('');
+  const [isGeneratingDrafts, setIsGeneratingDrafts] = useState(false);
 
   const {
     currentPage,
@@ -85,12 +89,43 @@ export function AdminRestockPage() {
     }
   };
 
+  const handleGenerateDrafts = async () => {
+    setIsGeneratingDrafts(true);
+    try {
+      const result = await createRestockFromRecommendations({
+        statusRestock: ['Habis'],
+        skipExisting: true,
+      });
+      toast.success(
+        `${result.created.length} draf restock otomatis dibuat (${result.skippedCount} dilewati).`
+      );
+      resetPage();
+    } catch (err) {
+      toast.error(err?.message || 'Gagal membuat draf restock otomatis.');
+    } finally {
+      setIsGeneratingDrafts(false);
+    }
+  };
+
   return (
     <Layout>
       <div className="space-y-6">
         <PageHeader
           title="Draf Restock Pemasok"
           description='Ajukan pengadaan suku cadang ke pemasok. Menandai "Diterima" otomatis menambah stok cabang terkait.'
+          actions={
+            !isMockMode ? (
+              <button
+                type="button"
+                disabled={isGeneratingDrafts}
+                onClick={handleGenerateDrafts}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-light-primary px-3.5 py-2 text-xs font-semibold text-light-on-primary transition-colors hover:bg-light-primary-container disabled:opacity-50"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isGeneratingDrafts ? 'Membuat Draf...' : 'Buat Draf Otomatis'}</span>
+              </button>
+            ) : null
+          }
         />
 
         <div className="grid gap-6 lg:grid-cols-12">

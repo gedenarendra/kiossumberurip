@@ -103,14 +103,13 @@ describe("Feature: Kasir (POS) & Panduan", () => {
 
     await user.click(screen.getByRole("button", { name: "Halaman 1" }));
     expect(screen.getByText("Stok: 22 Botol")).toBeInTheDocument();
-
-    await user.selectOptions(screen.getByLabelText(/cabang aktif/i), "2");
-    expect(screen.getByText("Stok: 8 Botol")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/lokasi kerja terkunci/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/cabang aktif/i)).not.toBeInTheDocument();
   });
 
-  it("Worst Case & Edge Case: blocks exceeding branch stock and clears cart when switching branches", async () => {
+  it("Worst Case & Edge Case: blocks exceeding branch stock and clears cart when admin switches branches", async () => {
     const user = userEvent.setup();
-    seedSession("cashier");
+    seedSession("admin");
     renderApp(["/pos"]);
 
     // Switch to Branch 3 (Paye), where Aki GS Astra has stock 4

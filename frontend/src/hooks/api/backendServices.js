@@ -91,6 +91,27 @@ export async function fetchBranchInventoryApi(branchId) {
   return res.data?.data || [];
 }
 
+export async function adjustInventoryApi({
+  branchId,
+  productId,
+  delta,
+  stockQty,
+  reason = 'adjustment',
+  note,
+}) {
+  const body = {
+    branchId: String(branchId),
+    productId: String(productId),
+    reason,
+  };
+  if (delta !== undefined) body.delta = Number(delta);
+  if (stockQty !== undefined) body.stockQty = Number(stockQty);
+  if (note) body.note = String(note);
+
+  const res = await apiClient.post('/inventory/adjust', body);
+  return res.data?.data || null;
+}
+
 export async function calculateDiscountsApi({ customerType, customerId, items }) {
   const body = {
     customerType: toBackendCustomerType(customerType),

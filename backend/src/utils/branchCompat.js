@@ -51,12 +51,91 @@ function enrichBranchFields(branchId) {
   };
 }
 
+function resolveLockedBranchForUser(user) {
+  if (!user || user.role === 'admin') return null;
+  return normalizeBranchId(user.branchId || user.branch_id);
+}
+
 function resolveEffectiveBranchForUser(user) {
   if (!user) return null;
+  const locked = resolveLockedBranchForUser(user);
+  if (locked) return locked;
+
   const active =
     user.activeBranchId || user.active_branch_id || null;
   const home = user.branchId || user.branch_id || null;
-  return active || home || null;
+  return normalizeBranchId(active) || normalizeBranchId(home) || null;
+}
+
+function resolveBranchScopeForUser(
+  user,
+  requestedBranchId,
+  { requireForAdmin = false, write = false } = {}
+) {
+  const requested = normalizeBranchId(requestedBranchId);
+
+  if (user.role !== 'admin') {
+    const lockedBranch = resolveLockedBranchForUser(user);
+    if (!lockedBranch) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'EMPLOYEE_LOCATION_REQUIRED',
+        message: 'Akun karyawan belum ditetapkan ke lokasi. Hubungi admin.',
+      };
+    }
+
+    if (
+      requestedBranchId !== undefined &&
+      requestedBranchId !== null &&
+      String(requestedBranchId).trim() !== '' &&
+      requested !== lockedBranch
+    ) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'BRANCH_NOT_ALLOWED',
+        message: write
+          ? 'Karyawan hanya dapat melakukan transaksi di lokasi yang ditugaskan'
+          : 'Karyawan hanya dapat mengakses data lokasi yang ditugaskan',
+      };
+    }
+
+    return { ok: true, branchId: lockedBranch };
+  }
+
+  if (
+    requestedBranchId !== undefined &&
+    requestedBranchId !== null &&
+    String(requestedBranchId).trim() !== ''
+  ) {
+    if (!requested || !BRANCH_IDS.has(requested)) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'INVALID_BRANCH',
+        message: 'branchId tidak valid',
+      };
+    }
+    return { ok: true, branchId: requested };
+  }
+
+  if (requireForAdmin) {
+    const fallback =
+      normalizeBranchId(user.activeBranchId || user.active_branch_id) ||
+      normalizeBranchId(user.branchId || user.branch_id);
+    if (!fallback) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'BRANCH_REQUIRED',
+        message: 'branchId wajib untuk admin jika cabang aktif belum dipilih',
+      };
+    }
+    return { ok: true, branchId: fallback };
+  }
+
+  return { ok: true, branchId: null };
 }
 
 module.exports = {
@@ -66,5 +145,7 @@ module.exports = {
   normalizeBranchId,
   branchCodeToNumeric,
   enrichBranchFields,
+  resolveLockedBranchForUser,
   resolveEffectiveBranchForUser,
+  resolveBranchScopeForUser,
 };

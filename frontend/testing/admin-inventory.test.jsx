@@ -14,6 +14,7 @@ describe('Feature: Inventaris 3 Cabang', () => {
     seedSession('admin');
     renderApp(['/admin/inventory']);
 
+    await user.selectOptions(screen.getByLabelText(/cabang aktif/i), '3');
     await user.click(screen.getByRole('button', { name: 'kritis' }));
     expect(screen.getByText('Oli Mesin AHM MPX2 0.8L')).toBeInTheDocument();
 
@@ -59,5 +60,24 @@ describe('Feature: Inventaris 3 Cabang', () => {
     await user.click(prevBtn);
     expect(screen.getByText(/menampilkan 1–7 dari 9 suku cadang/i)).toBeInTheDocument();
     expect(within(tbody).getAllByRole('row')).toHaveLength(7);
+  });
+
+  it('filters risk summary counts and table columns by active navbar branch', async () => {
+    const user = userEvent.setup();
+    seedSession('admin');
+    renderApp(['/admin/inventory']);
+
+    const navbarBranchSelect = screen.getByLabelText(/cabang aktif/i);
+    await user.selectOptions(navbarBranchSelect, '3');
+
+    const table = screen.getByRole('table');
+    expect(within(table).getByRole('columnheader', { name: /paye/i })).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: /padang kerta/i })).not.toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: /jl\. nenas/i })).not.toBeInTheDocument();
+
+    const sparepartsCount = INITIAL_ITEMS.filter((i) => i.category !== 'Jasa').length;
+    const slotTexts = screen.getAllByText(/\d+ Slot/).map((el) => Number.parseInt(el.textContent, 10));
+    const totalSlots = slotTexts.reduce((sum, n) => sum + n, 0);
+    expect(totalSlots).toBe(sparepartsCount);
   });
 });

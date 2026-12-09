@@ -4,9 +4,6 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Banknote,
-  BarChart3,
-  ExternalLink,
-  LayoutGrid,
   Receipt,
   ShoppingBag,
   TrendingUp,
@@ -15,7 +12,6 @@ import { Layout } from "@/components/layout/Layout";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PaginationBar } from "@/components/common/PaginationBar";
-import { DashboardAnalyticsSection } from "@/components/dashboard/DashboardAnalyticsSection";
 import { usePagination } from "@/hooks/ui/usePagination";
 import { useAuth } from "@/context/auth/AuthContext";
 import { useStore } from "@/context/store/StoreContext";
@@ -28,43 +24,22 @@ import {
 } from "@/hooks/transaction/dashboardHooks";
 import { cn, formatRupiah, getStockRiskBadgeClass } from "@/lib/utils";
 
-const DS_EXPLORATION_URL =
-  import.meta.env.VITE_DS_DASHBOARD_URL ||
-  "https://sumber-urip-umkm-dashboard.streamlit.app/Eksplorasi_Interaktif";
-
-function getDsExplorationUrl(baseUrl, returnUrl) {
-  try {
-    const url = new URL(baseUrl);
-    if (returnUrl) {
-      url.searchParams.set("return_url", returnUrl);
-    }
-    return url.toString();
-  } catch {
-    if (!returnUrl) return baseUrl;
-    const sep = baseUrl.includes("?") ? "&" : "?";
-    return `${baseUrl}${sep}return_url=${encodeURIComponent(returnUrl)}`;
-  }
-}
-
 export function AdminDashboardPage() {
   const isMockMode = isMockApiEnabled();
-  const { branches } = useAuth();
+  const { branches, activeBranch } = useAuth();
   const {
     transactions,
     items,
     dashboardAnalytics,
     loadDashboardAnalytics,
-    createRestockFromRecommendations,
   } = useStore();
   const toast = useToast();
-  const [selectedBranchId, setSelectedBranchId] = useState("all");
-  const [isGeneratingDrafts, setIsGeneratingDrafts] = useState(false);
+  const [scope, setScope] = useState("all");
+  const selectedBranchId =
+    scope === "active" && activeBranch ? String(activeBranch.id) : "all";
 
   const {
     summary: backendSummary,
-    disclaimer: backendDisclaimer,
-    restockRecommendations,
-    demandForecast,
     isLoading: isLoadingBackend,
   } = dashboardAnalytics;
 
@@ -84,27 +59,6 @@ export function AdminDashboardPage() {
       cancelled = true;
     };
   }, [isMockMode, selectedBranchId]);
-
-  const handleGenerateDrafts = async () => {
-    setIsGeneratingDrafts(true);
-    try {
-      const result = await createRestockFromRecommendations({
-        branchId: selectedBranchId === "all" ? undefined : selectedBranchId,
-        statusRestock: ["Habis"],
-        skipExisting: true,
-      });
-      toast.success(
-        `${result.created.length} draf restock otomatis dibuat (${result.skippedCount} dilewati).`,
-      );
-    } catch (err) {
-      toast.error(err?.message || "Gagal membuat draf restock otomatis.");
-    } finally {
-      setIsGeneratingDrafts(false);
-    }
-  };
-
-  const returnUrl = typeof window !== "undefined" ? window.location.href : "";
-  const dsExplorationHref = getDsExplorationUrl(DS_EXPLORATION_URL, returnUrl);
 
   const mappedBackend =
     !isMockMode && backendSummary
@@ -131,10 +85,10 @@ export function AdminDashboardPage() {
           title="Dasbor Analitik Admin"
           description={
             isMockMode
-              ? "Ringkasan transaksi dan status stok cabang (dihitung langsung dari data simulasi lokal)."
+              ? "Ringkasan keseluruhan transaksi dan status stok cabang."
               : isLoadingBackend
-                ? "Memuat ringkasan analitik dan prediksi dari backend API..."
-                : "Ringkasan transaksi, stok cabang, rekomendasi restock, dan prediksi permintaan dari backend API."
+                ? "Memuat ringkasan keseluruhan penjualan..."
+                : "Ringkasan keseluruhan penjualan, performa cabang, dan peringatan stok."
           }
           actions={
             <div className="flex items-center gap-2">
@@ -146,42 +100,18 @@ export function AdminDashboardPage() {
               </label>
               <select
                 id="dashboard-branch-filter"
-                value={selectedBranchId}
-                onChange={(e) => setSelectedBranchId(e.target.value)}
+                value={scope}
+                onChange={(e) => setScope(e.target.value)}
                 className="min-h-10 rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-xs font-semibold text-light-on-surface focus:border-light-primary focus:outline-none"
               >
                 <option value="all">Semua Cabang ({branches.length})</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={String(b.id)}>
-                    {b.name}
-                  </option>
-                ))}
+                {activeBranch && (
+                  <option value="active">{activeBranch.name}</option>
+                )}
               </select>
             </div>
           }
         />
-
-        {/* Dashboard View Switcher */}
-        <div
-          aria-label="Navigasi Dasbor Admin"
-          className="inline-flex flex-wrap gap-1.5 rounded-xl border border-light-outline-variant bg-light-surface p-1"
-        >
-          <span
-            aria-current="page"
-            className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-shell px-3.5 py-1.5 text-xs font-semibold text-on-shell shadow-sm"
-          >
-            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Ringkasan Operasional</span>
-          </span>
-          <a
-            href={dsExplorationHref}
-            className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-light-on-surface-variant transition-colors hover:bg-light-surface-container-low hover:text-light-on-surface"
-          >
-            <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Eksplorasi Interaktif (DS)</span>
-            <ExternalLink className="h-3 w-3" aria-hidden="true" />
-          </a>
-        </div>
 
         {/* Top 4 KPI Cards (1st Dark Contrast Shell Card, Rest Crisp White) */}
         <section
@@ -193,14 +123,16 @@ export function AdminDashboardPage() {
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-shell-surface text-accent">
                 <Banknote className="h-5 w-5" aria-hidden="true" />
               </div>
-              <span className="rounded-full bg-shell-surface px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-                {isMockMode ? "Simulasi Lokal" : "Backend API"}
-              </span>
             </div>
             <div>
-              <p className="text-xs text-shell-muted">Total Omzet</p>
+              <p className="text-xs text-shell-muted">
+                Total Omzet Keseluruhan
+              </p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-on-shell">
                 {formatRupiah(summary.totalRevenue)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-shell-muted">
+                Akumulasi seluruh periode
               </p>
             </div>
           </article>
@@ -213,13 +145,13 @@ export function AdminDashboardPage() {
             </div>
             <div>
               <p className="text-xs text-light-on-surface-variant">
-                Jumlah Transaksi
+                Total Transaksi Keseluruhan
               </p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-light-on-surface">
                 {summary.count}
               </p>
               <p className="mt-0.5 text-[11px] text-light-on-surface-variant">
-                Nota selesai
+                Nota selesai seluruh periode
               </p>
             </div>
           </article>
@@ -232,13 +164,13 @@ export function AdminDashboardPage() {
             </div>
             <div>
               <p className="text-xs text-light-on-surface-variant">
-                Rata-rata per Nota
+                Rata-rata per Transaksi
               </p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-light-on-surface">
                 {formatRupiah(summary.avg)}
               </p>
               <p className="mt-0.5 text-[11px] text-light-on-surface-variant">
-                Per transaksi
+                Dari keseluruhan nota selesai
               </p>
             </div>
           </article>
@@ -270,7 +202,7 @@ export function AdminDashboardPage() {
               Performa per Cabang
             </h2>
             <p className="mt-0.5 text-xs text-light-on-surface-variant">
-              Perbandingan omzet, jumlah nota, dan item kritis di setiap gerai.
+              Akumulasi keseluruhan omzet, jumlah nota, dan item kritis di setiap gerai.
             </p>
 
             <div className="mt-4 overflow-x-auto">
@@ -390,17 +322,6 @@ export function AdminDashboardPage() {
             )}
           </section>
         </div>
-
-        {!isMockMode && (
-          <DashboardAnalyticsSection
-            backendSummary={backendSummary}
-            disclaimer={backendDisclaimer}
-            restockRecommendations={restockRecommendations}
-            demandForecast={demandForecast}
-            onGenerateRestockDrafts={handleGenerateDrafts}
-            isGeneratingDrafts={isGeneratingDrafts}
-          />
-        )}
       </div>
     </Layout>
   );

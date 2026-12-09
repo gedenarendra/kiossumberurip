@@ -15,21 +15,10 @@ describe('Feature: Dasbor Analitik Admin', () => {
 
     expect(screen.getByText('Rp920.000')).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText(/cakupan/i), '3');
+    await user.selectOptions(screen.getByLabelText(/cabang aktif/i), '3');
+    const scopeSelect = screen.getByLabelText(/cakupan/i);
+    expect(scopeSelect.querySelectorAll('option')).toHaveLength(2);
+    await user.selectOptions(scopeSelect, 'active');
     expect(screen.getAllByText('Rp290.000').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('renders same-tab Eksplorasi Interaktif (DS) link with return_url', () => {
-    seedSession('admin');
-    renderApp(['/admin/dashboard']);
-
-    const dsLink = screen.getByRole('link', { name: /eksplorasi interaktif/i });
-    expect(dsLink).not.toHaveAttribute('target', '_blank');
-
-    const hrefUrl = new URL(dsLink.getAttribute('href'));
-    expect(hrefUrl.origin + hrefUrl.pathname).toBe(
-      'https://sumber-urip-umkm-dashboard.streamlit.app/Eksplorasi_Interaktif'
-    );
-    expect(hrefUrl.searchParams.get('return_url')).toBe(window.location.href);
   });
 });

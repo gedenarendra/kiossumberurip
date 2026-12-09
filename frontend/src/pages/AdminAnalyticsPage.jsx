@@ -64,6 +64,24 @@ const persen = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : '0%');
 const INPUT_CLASS =
   'h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-400';
 
+function formatLocalDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getInitialFilter() {
+  const today = new Date();
+  return {
+    from: `${today.getFullYear()}-01-01`,
+    to: formatLocalDate(today),
+    branch: '',
+    category: '',
+    type: '',
+  };
+}
+
 const TABS = [
   { id: 'Penjualan', label: 'Penjualan', icon: BarChart3 },
   { id: 'Stok & restock', label: 'Stok & Restock', icon: Package },
@@ -220,7 +238,7 @@ function LoadingSkeleton() {
 }
 
 export function AdminAnalyticsPage() {
-  const initialFilter = { from: '', to: '', branch: '', category: '', type: '' };
+  const [initialFilter] = useState(getInitialFilter);
   const [filter, setFilter] = useState(initialFilter);
   const [tab, setTab] = useState('Penjualan');
   const [reload, setReload] = useState(0);
@@ -241,7 +259,12 @@ export function AdminAnalyticsPage() {
 
   const { loading, data, error } = state;
   const ubah = (key) => (e) => setFilter((f) => ({ ...f, [key]: e.target.value }));
-  const hasActiveFilter = Object.values(filter).some(Boolean);
+  const hasActiveFilter =
+    filter.from !== initialFilter.from ||
+    filter.to !== initialFilter.to ||
+    Boolean(filter.branch) ||
+    Boolean(filter.category) ||
+    Boolean(filter.type);
   const k = data?.kpi?.[0];
 
   /* Pengolahan Data & Narasi Otomatis */
