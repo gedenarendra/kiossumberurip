@@ -15,6 +15,7 @@ const customersRoutes = require('./customers.routes');
 const categoriesRoutes = require('./categories.routes');
 const servicesRoutes = require('./services.routes');
 const inventoryRoutes = require('./inventory.routes');
+const catalogRoutes = require('./catalog.routes');
 const transactionsRoutes = require('./transactions.routes');
 const restockDraftsRoutes = require('./restock-drafts.routes');
 const {
@@ -59,6 +60,7 @@ router.use('/customers', customersRoutes);
 router.use('/categories', categoriesRoutes);
 router.use('/services', servicesRoutes);
 router.use('/inventory', inventoryRoutes);
+router.use('/catalog', catalogRoutes);
 router.use('/transactions', transactionsRoutes);
 router.use('/restock-drafts', restockDraftsRoutes);
 

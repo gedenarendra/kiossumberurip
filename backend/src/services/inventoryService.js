@@ -1,8 +1,13 @@
 'use strict';
 
 const pool = require('../db/pool');
-
-const SERVICE_CATEGORY = 'Jasa servis';
+const {
+  resolveProductsCategoryFilter,
+  applyCategoryFilterToClauses,
+  toFeDisplayCategory,
+  isServiceCategoryName,
+} = require('../utils/categoryCompat');
+const { enrichBranchFields } = require('../utils/branchCompat');
 
 function clampLimit(limit, fallback = 100) {
   const n = Number(limit);
@@ -23,16 +28,19 @@ function clampOffset(offset) {
 async function listInventory({
   branchId = null,
   productId = null,
+  category,
   search,
   lowStockOnly = false,
   limit = 100,
   offset = 0,
 } = {}) {
-  const clauses = [
-    'p.is_active = TRUE',
-    `p.category_name <> $1`,
-  ];
-  const params = [SERVICE_CATEGORY];
+  const clauses = ['p.is_active = TRUE'];
+  const params = [];
+
+  const categoryFilter = resolveProductsCategoryFilter(category, {
+    includeServices: false,
+  });
+  applyCategoryFilterToClauses(categoryFilter, clauses, params);
 
   if (branchId) {
     params.push(branchId);
@@ -82,28 +90,34 @@ async function listInventory({
 
   const { rows } = await pool.query(sql, params);
 
-  return rows.map((row) => ({
-    branch_id: row.branch_id,
-    branchId: row.branch_id,
-    product_id: row.product_id,
-    productId: row.product_id,
-    product_name: row.product_name,
-    category_name: row.category_name,
-    category: row.category_name,
-    brand: row.brand,
-    stock_qty: row.stock_qty,
-    stockQty: row.stock_qty,
-    minimum_stock: row.minimum_stock,
-    minimumStock: row.minimum_stock,
-    is_low_stock: row.stock_qty <= row.minimum_stock,
-    isLowStock: row.stock_qty <= row.minimum_stock,
-    tracks_inventory: true,
-    as_of_date: row.as_of_date,
-    updated_at: row.updated_at,
-    selling_price: row.selling_price,
-    discount_percentage: row.discount_percentage,
-    data_source: row.is_synthetic ? 'synthetic' : 'operational',
-  }));
+  return rows.map((row) => {
+    const branch = enrichBranchFields(row.branch_id);
+    const categoryName = row.category_name;
+
+    return {
+      ...branch,
+      product_id: row.product_id,
+      productId: row.product_id,
+      product_name: row.product_name,
+      category_name: categoryName,
+      categoryName,
+      category: toFeDisplayCategory(categoryName),
+      isService: isServiceCategoryName(categoryName),
+      brand: row.brand,
+      stock_qty: row.stock_qty,
+      stockQty: row.stock_qty,
+      minimum_stock: row.minimum_stock,
+      minimumStock: row.minimum_stock,
+      is_low_stock: row.stock_qty <= row.minimum_stock,
+      isLowStock: row.stock_qty <= row.minimum_stock,
+      tracks_inventory: true,
+      as_of_date: row.as_of_date,
+      updated_at: row.updated_at,
+      selling_price: row.selling_price,
+      discount_percentage: row.discount_percentage,
+      data_source: row.is_synthetic ? 'synthetic' : 'operational',
+    };
+  });
 }
 
 module.exports = { listInventory };

@@ -1,8 +1,15 @@
 'use strict';
 
 const pool = require('../db/pool');
+const {
+  SERVICE_CATEGORY_DB,
+  resolveProductsCategoryFilter,
+  applyCategoryFilterToClauses,
+  toFeDisplayCategory,
+  isServiceCategoryName,
+} = require('../utils/categoryCompat');
 
-const SERVICE_CATEGORY = 'Jasa servis';
+const SERVICE_CATEGORY = SERVICE_CATEGORY_DB;
 
 function clampLimit(limit, fallback = 100) {
   const n = Number(limit);
@@ -30,13 +37,10 @@ async function listProducts({
   const clauses = ['p.is_active = TRUE'];
   const params = [];
 
-  if (category) {
-    params.push(category);
-    clauses.push(`p.category_name = $${params.length}`);
-  } else if (!includeServices) {
-    params.push(SERVICE_CATEGORY);
-    clauses.push(`p.category_name <> $${params.length}`);
-  }
+  const categoryFilter = resolveProductsCategoryFilter(category, {
+    includeServices,
+  });
+  applyCategoryFilterToClauses(categoryFilter, clauses, params);
 
   if (search) {
     params.push(`%${search}%`);
@@ -75,7 +79,9 @@ async function listProducts({
 
   return rows.map((row) => ({
     ...row,
-    category: row.category_name,
+    categoryName: row.category_name,
+    category: toFeDisplayCategory(row.category_name),
+    isService: isServiceCategoryName(row.category_name),
     data_source: row.is_synthetic ? 'synthetic' : 'operational',
   }));
 }

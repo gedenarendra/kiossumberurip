@@ -6,10 +6,12 @@ const { syntheticMeta } = require('../utils/syntheticMeta');
 
 async function listCategories(req, res, next) {
   try {
-    const rows = await categoryService.listCategories();
+    const view = String(req.query.view || '').trim().toLowerCase();
+    const rows =
+      view === 'pos' ? categoryService.listPosCategories() : await categoryService.listCategories();
 
     return success(res, rows, {
-      meta: syntheticMeta({ count: rows.length }),
+      meta: syntheticMeta({ count: rows.length, view: view || 'ds' }),
     });
   } catch (error) {
     return next(error);

@@ -1,12 +1,7 @@
 'use strict';
 
 const Joi = require('joi');
-
-const branchIdField = Joi.string()
-  .valid('BR01', 'BR02', 'BR03')
-  .messages({
-    'any.only': 'branchId harus BR01, BR02, atau BR03',
-  });
+const { branchIdInput } = require('./branchSchema');
 
 const loginSchema = Joi.object({
   username: Joi.string()
@@ -32,10 +27,13 @@ const loginSchema = Joi.object({
 
 /** API Contract: branchId (camelCase). branch_id diterima sebagai alias. */
 const activeBranchSchema = Joi.object({
-  branchId: branchIdField,
-  branch_id: branchIdField,
+  branchId: branchIdInput.optional(),
+  branch_id: branchIdInput.optional(),
 })
   .or('branchId', 'branch_id')
+  .custom((value) => ({
+    branchId: value.branchId || value.branch_id,
+  }))
   .messages({
     'object.missing': 'branchId wajib diisi',
   });

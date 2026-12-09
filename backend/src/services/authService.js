@@ -5,20 +5,24 @@ const jwt = require('jsonwebtoken');
 
 const pool = require('../db/pool');
 const env = require('../config/env');
-
-const BRANCH_IDS = new Set(['BR01', 'BR02', 'BR03']);
+const {
+  BRANCH_IDS,
+  normalizeBranchId,
+  branchCodeToNumeric,
+  enrichBranchFields,
+} = require('../utils/branchCompat');
 
 function buildTokenPayload(user) {
-  const activeBranchId =
-    user.active_branch_id ||
-    user.activeBranchId ||
-    null;
+  const activeBranchId = normalizeBranchId(
+    user.active_branch_id || user.activeBranchId
+  );
+  const homeBranchId = normalizeBranchId(user.branch_id || user.branchId);
 
   return {
     sub: user.user_id,
     username: user.username,
     role: user.role,
-    branchId: user.branch_id || null,
+    branchId: homeBranchId,
     activeBranchId,
   };
 }
@@ -30,17 +34,28 @@ function signAccessToken(payload) {
 }
 
 function publicUser(row) {
-  const activeBranchId = row.active_branch_id || null;
+  const homeBranchId = normalizeBranchId(row.branch_id);
+  const activeBranchId = normalizeBranchId(row.active_branch_id);
+  const homeNumeric = branchCodeToNumeric(homeBranchId);
+  const activeNumeric = branchCodeToNumeric(activeBranchId);
+  const homeFields = enrichBranchFields(homeBranchId);
+  const activeFields = enrichBranchFields(activeBranchId);
 
   return {
     user_id: row.user_id,
+    id: row.user_id,
     username: row.username,
     full_name: row.full_name,
     role: row.role,
-    branch_id: row.branch_id,
-    branchId: row.branch_id,
+    branch_id: homeBranchId,
+    branchId: homeBranchId,
+    branchNumericId: homeNumeric,
+    defaultBranchId: homeNumeric,
     active_branch_id: activeBranchId,
     activeBranchId,
+    activeBranchNumericId: activeNumeric,
+    home_branch: homeFields,
+    active_branch: activeFields,
   };
 }
 
@@ -64,7 +79,9 @@ async function fetchUserById(userId) {
 }
 
 async function assertBranchAllowed(branchId) {
-  if (!BRANCH_IDS.has(branchId)) {
+  const normalized = normalizeBranchId(branchId);
+
+  if (!normalized || !BRANCH_IDS.has(normalized)) {
     throw Object.assign(new Error('Cabang tidak valid'), {
       status: 400,
       code: 'INVALID_BRANCH',
@@ -76,7 +93,7 @@ async function assertBranchAllowed(branchId) {
      FROM branches
      WHERE branch_id = $1 AND is_active = TRUE
      LIMIT 1`,
-    [branchId]
+    [normalized]
   );
 
   if (!rows[0]) {
@@ -85,6 +102,8 @@ async function assertBranchAllowed(branchId) {
       code: 'BRANCH_NOT_FOUND',
     });
   }
+
+  return normalized;
 }
 
 async function login({ username, password }) {
@@ -138,7 +157,7 @@ async function login({ username, password }) {
 }
 
 async function setActiveBranch(userId, branchId) {
-  await assertBranchAllowed(branchId);
+  const normalizedBranchId = await assertBranchAllowed(branchId);
 
   const user = await fetchUserById(userId);
 
@@ -160,7 +179,8 @@ async function setActiveBranch(userId, branchId) {
       );
     }
 
-    if (user.branch_id !== branchId) {
+    const homeBranchId = normalizeBranchId(user.branch_id);
+    if (homeBranchId !== normalizedBranchId) {
       throw Object.assign(
         new Error('Kasir hanya dapat memilih cabang yang ditugaskan'),
         {
@@ -183,7 +203,7 @@ async function setActiveBranch(userId, branchId) {
        role,
        branch_id,
        active_branch_id`,
-    [userId, branchId]
+    [userId, normalizedBranchId]
   );
 
   const updated = rows[0];
@@ -192,7 +212,9 @@ async function setActiveBranch(userId, branchId) {
   return {
     token,
     user: publicUser(updated),
-    activeBranchId: branchId,
+    activeBranchId: normalizedBranchId,
+    activeBranchNumericId: branchCodeToNumeric(normalizedBranchId),
+    ...enrichBranchFields(normalizedBranchId),
   };
 }
 
