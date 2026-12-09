@@ -1,27 +1,31 @@
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { exportRowsToCsv } from '@/lib/csv';
 
 const KOLOM = ['cabang', 'produk', 'status', 'stok', 'rop', 'pesan'];
 const JUDUL = ['Cabang', 'Produk', 'Status', 'Stok', 'Titik pesan', 'Saran pesan'];
+const STATUS_SUMMARY_KEYS = ['Habis', 'Restock segera', 'Waspada'];
 const BOX = 'rounded-xl border border-light-outline-variant bg-white p-4';
-
-function unduh(rows) {
-  const csv = [JUDUL, ...rows.map((r) => KOLOM.map((k) => r[k]))]
-    .map((baris) => baris.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(','))
-    .join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = 'rekomendasi_restock.csv';
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
 
 export function Stok({ rows }) {
   if (!rows.length) return <p className="text-sm">Semua stok aman.</p>;
   return (
     <section className={BOX}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <p>{['Habis', 'Restock segera', 'Waspada'].map((s) => `${s}: ${rows.filter((r) => r.status === s).length}`).join(', ')}</p>
-        <button type="button" onClick={() => unduh(rows)} className="font-semibold underline">Unduh CSV</button>
+        <p>{STATUS_SUMMARY_KEYS.map((s) => `${s}: ${rows.filter((r) => r.status === s).length}`).join(', ')}</p>
+        <button
+          type="button"
+          onClick={() =>
+            exportRowsToCsv({
+              headers: JUDUL,
+              keys: KOLOM,
+              rows,
+              filename: 'rekomendasi_restock.csv',
+            })
+          }
+          className="font-semibold underline"
+        >
+          Unduh CSV
+        </button>
       </div>
       <div className="max-h-[60vh] overflow-auto">
         <table className="w-full text-left text-sm">

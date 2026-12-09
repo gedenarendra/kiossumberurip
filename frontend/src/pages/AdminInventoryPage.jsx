@@ -9,7 +9,11 @@ import { usePagination } from '@/hooks/ui/usePagination';
 import { useAuth } from '@/context/auth/AuthContext';
 import { useStore } from '@/context/store/StoreContext';
 import { useToast } from '@/context/toast/ToastContext';
-import { filterInventorySpareparts, getStockRiskStatus } from '@/hooks/catalog/stockHooks';
+import {
+  computeStockRiskCounts,
+  filterInventorySpareparts,
+  getStockRiskStatus,
+} from '@/services/catalog/stockService';
 import { RISK_FILTERS } from '@/data/appConfig';
 import { cn, getStockRiskBadgeClass } from '@/lib/utils';
 
@@ -38,14 +42,7 @@ export function AdminInventoryPage() {
     resetPage();
   }, [activeBranch?.id]);
 
-  const riskCounts = { kritis: 0, waspada: 0, aman: 0 };
-  for (const item of items) {
-    if (item.category === 'Jasa') continue;
-    for (const branch of visibleBranches) {
-      const risk = getStockRiskStatus(item.stockByBranch[branch.id] ?? 0, item.minStock, item.category);
-      riskCounts[risk] += 1;
-    }
-  }
+  const riskCounts = computeStockRiskCounts(items, visibleBranches);
 
   const handleStepStock = async (item, branchId, delta) => {
     const key = `${item.id}:${branchId}`;
@@ -122,6 +119,7 @@ export function AdminInventoryPage() {
               <button
                 key={risk}
                 type="button"
+                aria-pressed={riskFilter === risk}
                 onClick={() => {
                   setRiskFilter(risk);
                   resetPage();

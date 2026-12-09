@@ -1,10 +1,15 @@
 import { RotateCcw, X } from 'lucide-react';
+import { useModalFocus } from '@/hooks/ui/useModalFocus';
 
 export function GuideModal({ isOpen, onClose, isMockApi, onResetDemo }) {
+  const dialogRef = useModalFocus(isOpen, onClose);
+
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="guide-title"

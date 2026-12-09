@@ -16,12 +16,12 @@ import { usePagination } from "@/hooks/ui/usePagination";
 import { useAuth } from "@/context/auth/AuthContext";
 import { useStore } from "@/context/store/StoreContext";
 import { useToast } from "@/context/toast/ToastContext";
-import { isMockApiEnabled } from "@/hooks/auth/sessionHelpers";
+import { isMockApiEnabled } from "@/services/auth/sessionHelpers";
 import {
   computeBranchBreakdown,
   computeDashboardSummary,
   mapBackendDashboardSummary,
-} from "@/hooks/transaction/dashboardHooks";
+} from "@/services/transaction/dashboardService";
 import { cn, formatRupiah, getStockRiskBadgeClass } from "@/lib/utils";
 
 export function AdminDashboardPage() {
@@ -58,7 +58,7 @@ export function AdminDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [isMockMode, selectedBranchId]);
+  }, [isMockMode, selectedBranchId, loadDashboardAnalytics, toast]);
 
   const mappedBackend =
     !isMockMode && backendSummary

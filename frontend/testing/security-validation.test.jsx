@@ -3,11 +3,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { INITIAL_ITEMS, INITIAL_TRANSACTIONS } from '@/data/mockData';
-import { authenticateUser, resolveActiveBranch } from '@/hooks/auth/authService';
-import { createCatalogItem } from '@/hooks/catalog/itemHooks';
-import { setBranchStock } from '@/hooks/catalog/stockHooks';
-import { processTransaction } from '@/hooks/transaction/transactionService';
-import { buildRestockDraft } from '@/hooks/restock/restockHooks';
+import { authenticateUser, resolveActiveBranch } from '@/services/auth/authService';
+import { createCatalogItem } from '@/services/catalog/itemService';
+import { setBranchStock } from '@/services/catalog/stockService';
+import { processTransaction } from '@/services/transaction/transactionService';
+import { buildRestockDraft } from '@/services/restock/restockService';
 import { renderApp, seedSession } from './testUtils';
 
 describe('Security Audit (XSS, SQL Injection, Storage Tampering) & Data Type Validation', () => {
@@ -48,7 +48,7 @@ describe('Security Audit (XSS, SQL Injection, Storage Tampering) & Data Type Val
     renderApp(['/admin/master']);
 
     const xssName = `<img src=x onerror="alert('xss')"> Kampas`;
-    fireEvent.change(screen.getByLabelText(/kode sku/i), { target: { value: 'XSS-001' } });
+    fireEvent.change(await screen.findByLabelText(/kode sku/i), { target: { value: 'XSS-001' } });
     fireEvent.change(screen.getByLabelText(/nama barang \/ jasa/i), {
       target: { value: xssName },
     });

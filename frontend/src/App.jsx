@@ -1,34 +1,52 @@
+import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ToastProvider } from "@/context/toast/ToastContext";
+import { ToastList } from "@/context/toast/ToastList";
 import { AuthProvider, useAuth } from "@/context/auth/AuthContext";
 import { StoreProvider } from "@/context/store/StoreContext";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { ProtectedRoute } from "@/components/common/ProtectedRoute";
+import { getDefaultRouteForRole } from "@/services/auth/sessionHelpers";
 import { LoginPage } from "@/pages/LoginPage";
 import { PosPage } from "@/pages/PosPage";
 import { TransactionsPage } from "@/pages/TransactionsPage";
-import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
-import { AdminInventoryPage } from "@/pages/AdminInventoryPage";
-import { AdminMasterPage } from "@/pages/AdminMasterPage";
-import { AdminRestockPage } from "@/pages/AdminRestockPage";
-import { AdminAnalyticsPage } from "@/pages/AdminAnalyticsPage";
+
+const AdminDashboardPage = lazy(() =>
+  import("@/pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })),
+);
+const AdminInventoryPage = lazy(() =>
+  import("@/pages/AdminInventoryPage").then((m) => ({ default: m.AdminInventoryPage })),
+);
+const AdminMasterPage = lazy(() =>
+  import("@/pages/AdminMasterPage").then((m) => ({ default: m.AdminMasterPage })),
+);
+const AdminRestockPage = lazy(() =>
+  import("@/pages/AdminRestockPage").then((m) => ({ default: m.AdminRestockPage })),
+);
+const AdminAnalyticsPage = lazy(() =>
+  import("@/pages/AdminAnalyticsPage").then((m) => ({ default: m.AdminAnalyticsPage })),
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-500">
+      Memuat halaman...
+    </div>
+  );
+}
 
 function RootRedirect() {
   const { isAuthenticated, user } = useAuth();
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  return (
-    <Navigate
-      to={user?.role === "admin" ? "/admin/dashboard" : "/pos"}
-      replace
-    />
-  );
+  return <Navigate to={getDefaultRouteForRole(user?.role)} replace />;
 }
 
 export function AppRoutes() {
   return (
     <ErrorBoundary>
       <StoreProvider>
-        <Routes>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<LoginPage />} />
 
@@ -99,7 +117,9 @@ export function AppRoutes() {
           />
 
           <Route path="*" element={<RootRedirect />} />
-        </Routes>
+          </Routes>
+        </Suspense>
+        <ToastList />
       </StoreProvider>
     </ErrorBoundary>
   );
@@ -107,12 +127,14 @@ export function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </ToastProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <ToastProvider>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </ToastProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

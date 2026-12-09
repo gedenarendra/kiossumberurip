@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useModalFocus } from '@/hooks/ui/useModalFocus';
 
 /**
  * Reusable accessible confirmation dialog before destructive or final actions.
@@ -14,19 +14,14 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }) {
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onCancel]);
+  const dialogRef = useModalFocus(isOpen, onCancel);
 
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"

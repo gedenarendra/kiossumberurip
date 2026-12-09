@@ -14,7 +14,7 @@ describe('Feature: Inventaris 3 Cabang', () => {
     seedSession('admin');
     renderApp(['/admin/inventory']);
 
-    await user.selectOptions(screen.getByLabelText(/cabang aktif/i), '3');
+    await user.selectOptions(await screen.findByLabelText(/cabang aktif/i), '3');
     await user.click(screen.getByRole('button', { name: 'kritis' }));
     expect(screen.getByText('Oli Mesin AHM MPX2 0.8L')).toBeInTheDocument();
 
@@ -43,7 +43,7 @@ describe('Feature: Inventaris 3 Cabang', () => {
 
     renderApp(['/admin/inventory']);
 
-    expect(screen.getByText(/menampilkan 1–7 dari 9 suku cadang/i)).toBeInTheDocument();
+    expect(await screen.findByText(/menampilkan 1–7 dari 9 suku cadang/i)).toBeInTheDocument();
     const tbody = screen.getByRole('table').querySelector('tbody');
     expect(within(tbody).getAllByRole('row')).toHaveLength(7);
 
@@ -58,7 +58,7 @@ describe('Feature: Inventaris 3 Cabang', () => {
     expect(nextBtn).toBeDisabled();
 
     await user.click(prevBtn);
-    expect(screen.getByText(/menampilkan 1–7 dari 9 suku cadang/i)).toBeInTheDocument();
+    expect(await screen.findByText(/menampilkan 1–7 dari 9 suku cadang/i)).toBeInTheDocument();
     expect(within(tbody).getAllByRole('row')).toHaveLength(7);
   });
 
@@ -67,7 +67,7 @@ describe('Feature: Inventaris 3 Cabang', () => {
     seedSession('admin');
     renderApp(['/admin/inventory']);
 
-    const navbarBranchSelect = screen.getByLabelText(/cabang aktif/i);
+    const navbarBranchSelect = await screen.findByLabelText(/cabang aktif/i);
     await user.selectOptions(navbarBranchSelect, '3');
 
     const table = screen.getByRole('table');

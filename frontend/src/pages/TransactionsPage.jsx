@@ -10,24 +10,20 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ReceiptModal } from "@/components/ReceiptModal";
 import { PaginationBar } from "@/components/common/PaginationBar";
 import { usePagination } from "@/hooks/ui/usePagination";
-import { filterTransactions } from "@/hooks/transaction/transactionService";
-import { isMockApiEnabled } from "@/hooks/auth/sessionHelpers";
-import {
-  fetchTransactionDetailApi,
-  fetchTransactionReceiptApi,
-} from "@/hooks/api/backendServices";
+import { filterTransactions } from "@/services/transaction/transactionService";
 import { CUSTOMER_TYPES } from "@/data/appConfig";
 import { cn, formatRupiah } from "@/lib/utils";
 
 const ITEMS_PER_PAGE = 7;
 
 export function TransactionsPage() {
-  const { activeBranch, branches, user } = useAuth();
-  const { transactions, cancelTransaction } = useStore();
+  const { activeBranch, user } = useAuth();
+  const { transactions, cancelTransaction, hydrateTransactionDetail } = useStore();
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [branchScope, setBranchScope] = useState("active");
   const [selectedReceipt, setSelectedReceipt] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
 
   const isAdmin = user?.role === "admin";
   const filteredTransactions = filterTransactions(transactions, {
@@ -43,30 +39,26 @@ export function TransactionsPage() {
   } = usePagination(filteredTransactions, ITEMS_PER_PAGE);
 
   const handleOpenReceipt = async (trx) => {
-    const needsItems = !Array.isArray(trx.items) || trx.items.length === 0;
-    const needsAdminProfit = isAdmin && trx.grossProfit === undefined;
-    if (!isMockApiEnabled() && (needsItems || needsAdminProfit)) {
-      try {
-        const detailed = isAdmin
-          ? await fetchTransactionDetailApi(trx.id, branches)
-          : await fetchTransactionReceiptApi(trx.id, branches);
-        setSelectedReceipt(detailed);
-        return;
-      } catch (err) {
-        toast.error(err?.message || "Gagal memuat detail nota.");
-      }
+    try {
+      const detailed = await hydrateTransactionDetail(trx, isAdmin);
+      setSelectedReceipt(detailed);
+    } catch (err) {
+      toast.error(err?.message || "Gagal memuat detail nota.");
+      setSelectedReceipt(trx);
     }
-    setSelectedReceipt(trx);
   };
 
-  const handleCancel = (trx) => {
+  const handleCancel = async (trx) => {
+    setCancellingId(trx.id);
     try {
-      cancelTransaction(trx.id);
+      await cancelTransaction(trx.id);
       toast.info(
         `Transaksi ${trx.invoiceNumber} dibatalkan dan stok dikembalikan.`,
       );
     } catch (err) {
       toast.error(err?.message || "Gagal membatalkan transaksi.");
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -81,6 +73,7 @@ export function TransactionsPage() {
               <div className="inline-flex gap-1 rounded-xl border border-light-outline-variant bg-light-surface-container p-1">
                 <button
                   type="button"
+                  aria-pressed={branchScope === "active"}
                   onClick={() => {
                     setBranchScope("active");
                     resetPage();
@@ -96,6 +89,7 @@ export function TransactionsPage() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={branchScope === "all"}
                   onClick={() => {
                     setBranchScope("all");
                     resetPage();
@@ -208,10 +202,11 @@ export function TransactionsPage() {
                             <button
                               type="button"
                               onClick={() => handleCancel(trx)}
+                              disabled={cancellingId === trx.id}
                               aria-label={`Batalkan ${trx.invoiceNumber}`}
-                              className="min-h-9 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100"
+                              className="min-h-9 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100 disabled:opacity-40"
                             >
-                              Batalkan
+                              {cancellingId === trx.id ? "Membatalkan..." : "Batalkan"}
                             </button>
                           )}
                         </div>

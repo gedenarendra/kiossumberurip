@@ -14,6 +14,8 @@ export function MasterCategoriesTab() {
 
   const [name, setName] = useState('');
   const [isService, setIsService] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
 
   const {
     currentPage,
@@ -21,15 +23,18 @@ export function MasterCategoriesTab() {
     paginatedItems: paginatedCategories,
   } = usePagination(categories, ITEMS_PER_PAGE);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setIsSaving(true);
     try {
-      const created = addCategory({ name, isService });
+      const created = await addCategory({ name, isService });
       toast.success(`Kategori "${created.name}" ditambahkan.`);
       setName('');
       setIsService(false);
     } catch (err) {
       toast.error(err?.message || 'Gagal menambah kategori.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -69,10 +74,11 @@ export function MasterCategoriesTab() {
 
         <button
           type="submit"
-          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container"
+          disabled={isSaving}
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container disabled:opacity-50"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Simpan Kategori</span>
+          <span>{isSaving ? 'Menyimpan...' : 'Simpan Kategori'}</span>
         </button>
       </form>
 
@@ -95,14 +101,22 @@ export function MasterCategoriesTab() {
                 <td className="px-4 py-3 text-right">
                   <button
                     type="button"
-                    onClick={() => {
-                      updateCategory(cat.id, { isActive: !cat.isActive });
-                      toast.info(
-                        `Kategori "${cat.name}" ${!cat.isActive ? 'diaktifkan' : 'dinonaktifkan'}.`
-                      );
+                    disabled={togglingId === cat.id}
+                    onClick={async () => {
+                      setTogglingId(cat.id);
+                      try {
+                        await updateCategory(cat.id, { isActive: !cat.isActive });
+                        toast.info(
+                          `Kategori "${cat.name}" ${!cat.isActive ? 'diaktifkan' : 'dinonaktifkan'}.`
+                        );
+                      } catch (err) {
+                        toast.error(err?.message || 'Gagal memperbarui status kategori.');
+                      } finally {
+                        setTogglingId(null);
+                      }
                     }}
                     className={cn(
-                      'min-h-8 rounded-full px-2.5 py-1 text-xs font-semibold',
+                      'min-h-8 rounded-full px-2.5 py-1 text-xs font-semibold disabled:opacity-50',
                       cat.isActive
                         ? 'bg-success-container text-on-success-container hover:bg-emerald-100'
                         : 'bg-light-error-container text-light-on-error-container hover:bg-red-100'

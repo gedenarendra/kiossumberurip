@@ -48,7 +48,7 @@ export function PaginationBar({
 
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
-  }, [totalItems, itemsPerPage]);
+  }, []);
 
   if (totalItems <= itemsPerPage) return null;
 

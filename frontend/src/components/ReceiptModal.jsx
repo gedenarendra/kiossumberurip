@@ -1,30 +1,20 @@
-import { useEffect } from 'react';
 import { Printer, X } from 'lucide-react';
 import { CUSTOMER_TYPES } from '@/data/appConfig';
-import { formatRupiah } from '@/lib/utils';
+import { formatDateTimeId, formatRupiah, getCustomerTypeLabel } from '@/lib/utils';
+import { useModalFocus } from '@/hooks/ui/useModalFocus';
 
 export function ReceiptModal({ transaction, onClose }) {
-  useEffect(() => {
-    if (!transaction) return undefined;
-    const handleKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [transaction, onClose]);
+  const dialogRef = useModalFocus(Boolean(transaction), onClose);
 
   if (!transaction) return null;
 
-  const customerLabel =
-    CUSTOMER_TYPES.find((c) => c.id === transaction.customerType)?.label || 'Umum';
-
-  const formattedDate = new Date(transaction.createdAt).toLocaleString('id-ID', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const customerLabel = getCustomerTypeLabel(transaction.customerType, CUSTOMER_TYPES);
+  const formattedDate = formatDateTimeId(transaction.createdAt);
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="receipt-modal-title"

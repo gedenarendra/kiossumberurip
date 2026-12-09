@@ -1,7 +1,17 @@
-import { INITIAL_DISCOUNT_RULE } from "@/data/mockData";
-import { DISCOUNT_CUSTOMER_TYPES } from "@/data/appConfig";
-import { getStockRiskStatus } from "@/hooks/catalog/stockHooks";
+import { DEFAULT_DISCOUNT_RULE, DISCOUNT_CUSTOMER_TYPES } from "@/data/appConfig";
+import { getStockRiskStatus } from "@/services/catalog/stockService";
 import { formatRupiah } from "@/lib/utils";
+
+export function createWelcomeMessage(role) {
+  const isAdmin = role === "admin";
+  return {
+    id: "welcome",
+    sender: "assistant",
+    text: isAdmin
+      ? "Halo. Tanyakan harga suku cadang, cek stok cabang, aturan diskon pelanggan, atau ringkasan omzet."
+      : "Halo. Tanyakan harga suku cadang, cek stok cabang, atau aturan diskon pelanggan.",
+  };
+}
 
 /**
  * Generate a grounded assistant reply using live catalog, stock, and transaction state.
@@ -13,7 +23,7 @@ export function generateChatbotReply(
     transactions,
     branches,
     activeBranch,
-    discountRule = INITIAL_DISCOUNT_RULE,
+    discountRule = DEFAULT_DISCOUNT_RULE,
     userRole = "cashier",
   },
 ) {

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Wrench, AlertCircle, Loader2, Eye, EyeOff, LogIn } from "lucide-react";
-import { useAuth, DEFAULT_BRANCHES } from "@/context/auth/AuthContext";
+import { useAuth } from "@/context/auth/AuthContext";
 import { useToast } from "@/context/toast/ToastContext";
+import { getDefaultRouteForRole, isMockApiEnabled } from "@/services/auth/sessionHelpers";
 
 export function LoginPage() {
-  const isMockApi = import.meta.env.VITE_USE_MOCK_API === "true";
+  const isMockApi = isMockApiEnabled();
   const { login } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -30,7 +31,7 @@ export function LoginPage() {
     try {
       const loggedInUser = await login({ username: cleanUsername, password });
       toast.success(`Selamat datang, ${loggedInUser.name}!`);
-      navigate(loggedInUser.role === "admin" ? "/admin/dashboard" : "/pos", {
+      navigate(getDefaultRouteForRole(loggedInUser.role), {
         replace: true,
       });
     } catch (err) {
@@ -86,7 +87,7 @@ export function LoginPage() {
                 Cabang Aktif
               </p>
               <p className="font-headline text-base font-bold text-on-shell tabular-nums mt-0.5">
-                {DEFAULT_BRANCHES.length} Lokasi
+                Multi-Cabang
               </p>
             </div>
             <div className="bg-shell-surface rounded-lg p-3">

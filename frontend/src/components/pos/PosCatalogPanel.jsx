@@ -3,7 +3,8 @@ import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PaginationBar } from "@/components/common/PaginationBar";
 import { usePagination } from "@/hooks/ui/usePagination";
-import { getStockRiskStatus } from "@/hooks/catalog/stockHooks";
+import { getStockRiskStatus } from "@/services/catalog/stockService";
+import { getCatalogItemMeta } from "@/services/transaction/cartService";
 import { cn, formatRupiah, getStockRiskBadgeClass } from "@/lib/utils";
 
 const CATEGORY_TABS_PER_PAGE = 4;
@@ -120,20 +121,18 @@ export function PosCatalogPanel({
         <>
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {paginatedItems.map((item) => {
-              const stock = Number(item.stockByBranch[branchId] ?? 0);
-              const isService = item.category === "Jasa";
+              const {
+                stock,
+                isService,
+                outOfStock,
+                itemDiscountRate,
+                discountedPrice,
+              } = getCatalogItemMeta(item, branchId, activeRates);
               const risk = getStockRiskStatus(
                 stock,
                 item.minStock,
                 item.category,
               );
-              const outOfStock = !isService && stock <= 0;
-              const itemDiscountRate =
-                item.category === "Suku Cadang"
-                  ? activeRates.partsPercent
-                  : item.category === "Jasa"
-                    ? activeRates.servicePercent
-                    : 0;
 
               return (
                 <li
@@ -175,10 +174,7 @@ export function PosCatalogPanel({
                       </p>
                       {itemDiscountRate > 0 && (
                         <p className="text-[11px] font-semibold text-success tabular-nums">
-                          {activeCustomerLabel}:{" "}
-                          {formatRupiah(
-                            item.price * (1 - itemDiscountRate / 100),
-                          )}
+                          {activeCustomerLabel}: {formatRupiah(discountedPrice)}
                         </p>
                       )}
                     </div>

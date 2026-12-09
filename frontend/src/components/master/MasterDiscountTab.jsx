@@ -1,42 +1,42 @@
 import { useState } from "react";
 import { useStore } from "@/context/store/StoreContext";
 import { useToast } from "@/context/toast/ToastContext";
-import { CUSTOMER_TYPES, DISCOUNT_CUSTOMER_TYPES } from "@/data/appConfig";
+import {
+  CUSTOMER_TYPES,
+  CUSTOMER_TYPE_DESCRIPTIONS,
+} from "@/data/appConfig";
+import {
+  buildCategoryLimitsState,
+  buildDiscountRatesState,
+  serializeDiscountRates,
+  validateCategoryDiscountLimits,
+} from "@/services/catalog/discountService";
 import { cn } from "@/lib/utils";
 
-const CUSTOMER_TYPE_DESCRIPTIONS = {
-  umum: "Pelanggan reguler tanpa potongan harga khusus.",
-  rekanan: "Bengkel mitra dan pelanggan langganan usaha.",
-  keluarga: "Anggota keluarga pemilik dan kerabat dekat.",
-  pemerintahan: "Kendaraan dinas instansi dan lembaga pemerintah.",
-};
-
-function buildRatesState(discountRule) {
-  const initial = {};
-  for (const type of DISCOUNT_CUSTOMER_TYPES) {
-    const existing = discountRule?.ratesByType?.[type.id];
-    initial[type.id] = {
-      partsPercent: String(existing?.partsPercent ?? 0),
-      servicePercent: String(existing?.servicePercent ?? 0),
-    };
-  }
-  return initial;
-}
-
 export function MasterDiscountTab() {
-  const { discountRule, updateDiscountRule } = useStore();
+  const { discountRule, updateDiscountRule, categories, updateCategory } = useStore();
   const toast = useToast();
 
   const [prevRule, setPrevRule] = useState(discountRule);
+  const [prevCategories, setPrevCategories] = useState(categories);
   const [isActive, setIsActive] = useState(discountRule?.isActive !== false);
-  const [rates, setRates] = useState(() => buildRatesState(discountRule));
+  const [rates, setRates] = useState(() => buildDiscountRatesState(discountRule));
+  const [categoryLimits, setCategoryLimits] = useState(() =>
+    buildCategoryLimitsState(categories),
+  );
+  const [isSaving, setIsSaving] = useState(false);
+  const [savingCategoryId, setSavingCategoryId] = useState(null);
 
   // Sinkronkan form lokal jika aturan diskon global berubah dari luar (mis. Reset Data Simulasi)
   // tanpa perlu useEffect tambahan; React langsung me-render ulang dengan nilai terbaru.
   if (discountRule !== prevRule) {
     setPrevRule(discountRule);
     setIsActive(discountRule?.isActive !== false);
-    setRates(buildRatesState(discountRule));
+    setRates(buildDiscountRatesState(discountRule));
+  }
+  if (categories !== prevCategories) {
+    setPrevCategories(categories);
+    setCategoryLimits(buildCategoryLimitsState(categories));
   }
 
   const handleRateChange = (typeId, field, value) => {
@@ -49,19 +49,13 @@ export function MasterDiscountTab() {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setIsSaving(true);
     try {
-      const ratesByType = {};
-      for (const type of DISCOUNT_CUSTOMER_TYPES) {
-        ratesByType[type.id] = {
-          partsPercent: Number(rates[type.id]?.partsPercent ?? 0),
-          servicePercent: Number(rates[type.id]?.servicePercent ?? 0),
-        };
-      }
-      const saved = updateDiscountRule({
+      const saved = await updateDiscountRule({
         isActive,
-        ratesByType,
+        ratesByType: serializeDiscountRates(rates),
       });
       toast.success(
         saved.isActive
@@ -70,10 +64,47 @@ export function MasterDiscountTab() {
       );
     } catch (err) {
       toast.error(err?.message || "Gagal menyimpan aturan diskon.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCategoryLimitChange = (catId, field, value) => {
+    setCategoryLimits((prev) => ({
+      ...prev,
+      [catId]: {
+        ...prev[catId],
+        [field]: value,
+      },
+    }));
+  };
+
+  const handleSaveCategoryLimit = async (cat) => {
+    const entry = categoryLimits[cat.id] || {};
+    const minPct = Number(entry.minPct ?? 0);
+    const maxPct = Number(entry.maxPct ?? 0);
+    const limitError = validateCategoryDiscountLimits(minPct, maxPct);
+    if (limitError) {
+      toast.error(limitError);
+      return;
+    }
+
+    setSavingCategoryId(cat.id);
+    try {
+      await updateCategory(cat.id, {
+        standardDiscountMinPct: minPct,
+        standardDiscountMaxPct: maxPct,
+      });
+      toast.success(`Batas diskon kategori "${cat.name}" diperbarui.`);
+    } catch (err) {
+      toast.error(err?.message || "Gagal memperbarui batas diskon kategori.");
+    } finally {
+      setSavingCategoryId(null);
     }
   };
 
   return (
+    <div className="space-y-6">
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
       {/* Header & Global Toggle Card */}
       <div className="flex flex-col gap-4 rounded-2xl border border-light-outline-variant bg-light-surface p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
@@ -259,11 +290,90 @@ export function MasterDiscountTab() {
         </p>
         <button
           type="submit"
-          className="min-h-11 shrink-0 rounded-lg bg-light-primary px-5 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container"
+          disabled={isSaving}
+          className="min-h-11 shrink-0 rounded-lg bg-light-primary px-5 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container disabled:opacity-50"
         >
-          Simpan Aturan Diskon
+          {isSaving ? "Menyimpan..." : "Simpan Aturan Diskon"}
         </button>
       </div>
     </form>
+
+    {categories.length > 0 && (
+      <section className="rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-sm">
+        <div className="mb-4">
+          <h2 className="font-headline text-base font-bold text-light-on-surface">
+            Batas Diskon Standar per Kategori
+          </h2>
+          <p className="mt-0.5 text-xs text-light-on-surface-variant">
+            Atur batas minimum dan maksimum persentase diskon standar untuk setiap kategori produk atau jasa.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-light-outline-variant bg-light-surface-container-low text-xs font-semibold text-light-on-surface-variant">
+              <tr>
+                <th className="px-4 py-2.5">Kategori</th>
+                <th className="px-4 py-2.5 text-center">Diskon Min (%)</th>
+                <th className="px-4 py-2.5 text-center">Diskon Maks (%)</th>
+                <th className="px-4 py-2.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-light-outline-variant">
+              {categories.map((cat) => {
+                const entry = categoryLimits[cat.id] || { minPct: "0", maxPct: "15" };
+                const isCatSaving = savingCategoryId === cat.id;
+                return (
+                  <tr key={cat.id} className="hover:bg-light-surface-container-low">
+                    <td className="px-4 py-2.5 font-semibold text-light-on-surface">
+                      {cat.name}
+                    </td>
+                    <td className="px-4 py-2.5 text-center">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        aria-label={`Diskon Min ${cat.name}`}
+                        value={entry.minPct}
+                        onChange={(e) =>
+                          handleCategoryLimitChange(cat.id, "minPct", e.target.value)
+                        }
+                        className="min-h-9 w-20 rounded-lg border border-light-outline-variant bg-light-surface px-2 py-1 text-center text-xs tabular-nums focus:border-light-primary focus:outline-none"
+                      />
+                    </td>
+                    <td className="px-4 py-2.5 text-center">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        aria-label={`Diskon Maks ${cat.name}`}
+                        value={entry.maxPct}
+                        onChange={(e) =>
+                          handleCategoryLimitChange(cat.id, "maxPct", e.target.value)
+                        }
+                        className="min-h-9 w-20 rounded-lg border border-light-outline-variant bg-light-surface px-2 py-1 text-center text-xs tabular-nums focus:border-light-primary focus:outline-none"
+                      />
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        type="button"
+                        disabled={isCatSaving}
+                        onClick={() => handleSaveCategoryLimit(cat)}
+                        className="min-h-9 rounded-lg bg-light-primary px-3 py-1.5 text-xs font-semibold text-light-on-primary hover:bg-light-primary-container disabled:opacity-50"
+                      >
+                        {isCatSaving ? "Menyimpan..." : "Simpan"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+    </div>
   );
 }

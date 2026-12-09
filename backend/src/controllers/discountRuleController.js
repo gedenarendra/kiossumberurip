@@ -16,4 +16,16 @@ async function getDiscountRules(req, res, next) {
   }
 }
 
-module.exports = { getDiscountRules };
+async function updateDiscountRules(req, res, next) {
+  try {
+    const data = await discountRuleService.updateDiscountRules(req.body);
+
+    return success(res, data, {
+      meta: syntheticMeta(),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { getDiscountRules, updateDiscountRules };

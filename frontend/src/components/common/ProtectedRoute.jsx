@@ -2,6 +2,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/context/auth/AuthContext";
 import { useToast } from "@/context/toast/ToastContext";
+import { getDefaultRouteForRole } from "@/services/auth/sessionHelpers";
 
 export function ProtectedRoute({ allowedRoles, children }) {
   const { user, isAuthenticated, isInitializing } = useAuth();
@@ -45,12 +46,7 @@ export function ProtectedRoute({ allowedRoles, children }) {
   }
 
   if (isUnauthorizedRole) {
-    return (
-      <Navigate
-        to={user?.role === "admin" ? "/admin/dashboard" : "/pos"}
-        replace
-      />
-    );
+    return <Navigate to={getDefaultRouteForRole(user?.role)} replace />;
   }
 
   return children;

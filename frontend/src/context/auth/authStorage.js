@@ -1,4 +1,4 @@
-import { DEFAULT_BRANCHES, sanitizeStoredUser } from "@/hooks/auth/sessionHelpers";
+import { DEFAULT_BRANCHES, isMockApiEnabled, sanitizeStoredUser } from "@/services/auth/sessionHelpers";
 
 export const AUTH_STORAGE_KEYS = {
   token: "ksu_access_token",
@@ -9,6 +9,14 @@ export const AUTH_STORAGE_KEYS = {
 
 export function loadStoredToken() {
   return localStorage.getItem(AUTH_STORAGE_KEYS.token);
+}
+
+export function saveStoredToken(token) {
+  if (token) {
+    localStorage.setItem(AUTH_STORAGE_KEYS.token, token);
+  } else {
+    localStorage.removeItem(AUTH_STORAGE_KEYS.token);
+  }
 }
 
 export function loadStoredUser() {
@@ -27,30 +35,30 @@ export function loadStoredUser() {
 export function loadStoredBranches() {
   try {
     const saved = localStorage.getItem(AUTH_STORAGE_KEYS.branches);
-    if (!saved) return DEFAULT_BRANCHES;
+    if (!saved) return isMockApiEnabled() ? DEFAULT_BRANCHES : [];
     const parsed = JSON.parse(saved);
-    return Array.isArray(parsed) && parsed.length > 0
-      ? parsed
-      : DEFAULT_BRANCHES;
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    return isMockApiEnabled() ? DEFAULT_BRANCHES : [];
   } catch (err) {
     console.warn(
       "[AuthContext] Gagal membaca ksu_mock_branches_v1 dari localStorage:",
       err,
     );
-    return DEFAULT_BRANCHES;
+    return isMockApiEnabled() ? DEFAULT_BRANCHES : [];
   }
 }
 
 export function loadStoredActiveBranch() {
   try {
     const saved = localStorage.getItem(AUTH_STORAGE_KEYS.activeBranch);
-    return saved ? JSON.parse(saved) : DEFAULT_BRANCHES[0];
+    if (saved) return JSON.parse(saved);
+    return isMockApiEnabled() ? DEFAULT_BRANCHES[0] : null;
   } catch (err) {
     console.warn(
       "[AuthContext] Gagal membaca ksu_active_branch dari localStorage:",
       err,
     );
-    return DEFAULT_BRANCHES[0];
+    return isMockApiEnabled() ? DEFAULT_BRANCHES[0] : null;
   }
 }
 

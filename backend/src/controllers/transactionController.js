@@ -134,9 +134,28 @@ async function getReceipt(req, res, next) {
   }
 }
 
+async function cancelTransaction(req, res, next) {
+  try {
+    const { transactionId } = req.params;
+    const result = await transactionService.cancelTransaction(transactionId, {
+      reason: req.body?.reason || null,
+    });
+
+    return success(res, result, {
+      meta: syntheticMeta({
+        transactionId: result.transactionId,
+        branchId: result.branchId,
+      }),
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   createTransaction,
   listTransactions,
   getTransaction,
   getReceipt,
+  cancelTransaction,
 };

@@ -122,10 +122,40 @@ async function deleteDraft(req, res, next) {
   }
 }
 
+async function receiveDraft(req, res, next) {
+  try {
+    const draftId = Number(req.params.draftId);
+    const body = req.body || {};
+    const row = await restockDraftService.receiveDraft(draftId, {
+      receivedQty: body.receivedQty ?? null,
+      note: body.note ?? null,
+    });
+
+    return success(res, row, {
+      meta: syntheticMeta({
+        draftId: row.draftId,
+        branchId: row.branchId,
+        productId: row.productId,
+      }),
+    });
+  } catch (err) {
+    if (err.status) {
+      return error(res, {
+        status: err.status,
+        code: err.code,
+        message: err.message,
+        details: err.details,
+      });
+    }
+    return next(err);
+  }
+}
+
 module.exports = {
   listDrafts,
   createDraft,
   createFromRecommendations,
   updateDraft,
+  receiveDraft,
   deleteDraft,
 };

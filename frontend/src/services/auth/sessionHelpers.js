@@ -26,6 +26,13 @@ export const isMockApiEnabled = () =>
   import.meta.env.VITE_USE_MOCK_API === "true";
 
 /**
+ * Return the default landing route for a user role.
+ */
+export function getDefaultRouteForRole(role) {
+  return role === "admin" ? "/admin/dashboard" : "/pos";
+}
+
+/**
  * Validate and normalize a user object read from storage or API.
  */
 export function sanitizeStoredUser(raw) {

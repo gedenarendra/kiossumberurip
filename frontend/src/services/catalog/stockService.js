@@ -16,7 +16,7 @@ export function getStockRiskStatus(stock, minStock, category) {
 export function filterInventorySpareparts(items, branches, { search = '', riskFilter = 'Semua' }) {
   const searchQuery = search.trim().toLowerCase();
   return items.filter((item) => {
-    if (item.category === 'Jasa') return false;
+    if (item.category === 'Jasa' || item.isActive === false) return false;
     if (
       searchQuery &&
       !item.name.toLowerCase().includes(searchQuery) &&
@@ -64,4 +64,19 @@ export function stepBranchStock(items, itemId, branchId, delta) {
     nextQty,
     nextItems: setBranchStock(items, itemId, branchId, nextQty),
   };
+}
+
+/**
+ * Count active spareparts per stock risk status across visible branches.
+ */
+export function computeStockRiskCounts(items, visibleBranches) {
+  const counts = { kritis: 0, waspada: 0, aman: 0 };
+  for (const item of items) {
+    if (item.category === 'Jasa' || item.isActive === false) continue;
+    for (const branch of visibleBranches) {
+      const risk = getStockRiskStatus(item.stockByBranch[branch.id] ?? 0, item.minStock, item.category);
+      counts[risk] += 1;
+    }
+  }
+  return counts;
 }

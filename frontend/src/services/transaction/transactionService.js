@@ -1,7 +1,7 @@
-import { INITIAL_DISCOUNT_RULE } from '@/data/mockData';
+import { DEFAULT_DISCOUNT_RULE } from '@/data/appConfig';
 import { CUSTOMER_TYPES } from '@/data/appConfig';
 import { isPositiveInteger } from '@/lib/utils';
-import { calculateCartTotals } from '@/hooks/transaction/cartHooks';
+import { calculateCartTotals } from '@/services/transaction/cartService';
 
 /**
  * Filter transactions by branch scope and search query (invoice number or customer name).
@@ -37,7 +37,7 @@ export function processTransaction(
     paidAmount,
     cartItems,
   },
-  discountRule = INITIAL_DISCOUNT_RULE
+  discountRule = DEFAULT_DISCOUNT_RULE
 ) {
   if (!Array.isArray(cartItems) || cartItems.length === 0) {
     throw new Error('Keranjang transaksi masih kosong.');

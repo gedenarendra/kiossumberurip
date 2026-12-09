@@ -12,6 +12,7 @@ async function getBootstrap(req, res, next) {
       productLimit: q.productLimit,
       inventoryLimit: q.inventoryLimit,
       includeInventory: q.includeInventory !== false,
+      includeInactive: req.user?.role === 'admin' && Boolean(q.includeInactive),
     });
 
     return success(res, payload, {

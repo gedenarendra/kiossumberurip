@@ -8,6 +8,7 @@ const {
   createTransactionSchema,
   transactionIdParamSchema,
   listTransactionsQuery,
+  cancelTransactionBody,
 } = require('../validators/transactionValidator');
 const transactionController = require('../controllers/transactionController');
 
@@ -34,6 +35,20 @@ router.get(
   requireRole('admin', 'cashier'),
   validate({ params: transactionIdParamSchema }),
   transactionController.getReceipt
+);
+
+router.post(
+  '/:transactionId/cancel',
+  requireRole('admin'),
+  validate({ params: transactionIdParamSchema, body: cancelTransactionBody }),
+  transactionController.cancelTransaction
+);
+
+router.patch(
+  '/:transactionId/cancel',
+  requireRole('admin'),
+  validate({ params: transactionIdParamSchema, body: cancelTransactionBody }),
+  transactionController.cancelTransaction
 );
 
 router.get(

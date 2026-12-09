@@ -16,18 +16,23 @@ const BRANCH_CODE_TO_NUMERIC = Object.freeze({
 const BRANCH_IDS = new Set(['BR01', 'BR02', 'BR03']);
 
 /**
- * Normalisasi input cabang (BR0x atau 1–3 / "1"–"3") ke BR01|BR02|BR03.
+ * Normalisasi input cabang (BR0x atau 1, 2, 3, ... / "1", "2", ...) ke BR0x.
  * @returns {string|null}
  */
 function normalizeBranchId(raw) {
   if (raw === undefined || raw === null || raw === '') return null;
 
   const asString = String(raw).trim();
-  if (BRANCH_IDS.has(asString)) return asString;
+  if (/^BR\d{2,8}$/i.test(asString)) {
+    return asString.toUpperCase();
+  }
 
   const asNum = Number(asString);
-  if (Number.isInteger(asNum) && BRANCH_NUMERIC_TO_CODE[asNum]) {
-    return BRANCH_NUMERIC_TO_CODE[asNum];
+  if (Number.isInteger(asNum) && asNum >= 1 && asNum <= 99999999) {
+    if (BRANCH_NUMERIC_TO_CODE[asNum]) {
+      return BRANCH_NUMERIC_TO_CODE[asNum];
+    }
+    return `BR${String(asNum).padStart(2, '0')}`;
   }
 
   return null;
@@ -35,7 +40,11 @@ function normalizeBranchId(raw) {
 
 function branchCodeToNumeric(branchId) {
   if (!branchId) return null;
-  return BRANCH_CODE_TO_NUMERIC[branchId] ?? null;
+  if (BRANCH_CODE_TO_NUMERIC[branchId] !== undefined) {
+    return BRANCH_CODE_TO_NUMERIC[branchId];
+  }
+  const match = /^BR(\d+)$/i.exec(String(branchId));
+  return match ? Number(match[1]) : null;
 }
 
 /** Field ganda untuk respons API (mock + operasional). */

@@ -10,12 +10,14 @@ async function listProducts(req, res, next) {
     const { category, search } = q;
     const limit = q.limit ?? 100;
     const offset = q.offset ?? 0;
+    const includeInactive = req.user?.role === 'admin' && Boolean(q.includeInactive);
 
     const rows = await productService.listProducts({
       category,
       search,
       limit,
       offset,
+      includeInactive,
     });
 
     return success(res, rows, {
@@ -46,7 +48,37 @@ async function listProductCosts(req, res, next) {
   }
 }
 
+async function createProduct(req, res, next) {
+  try {
+    const created = await productService.createProduct(req.body);
+
+    return success(res, created, {
+      status: 201,
+      meta: syntheticMeta({ productId: created.productId }),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function updateProduct(req, res, next) {
+  try {
+    const updated = await productService.updateProduct(
+      req.params.productId,
+      req.body
+    );
+
+    return success(res, updated, {
+      meta: syntheticMeta({ productId: updated.productId }),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   listProducts,
   listProductCosts,
+  createProduct,
+  updateProduct,
 };

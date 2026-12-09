@@ -5,6 +5,7 @@ const discountCalculateService = require('./discountCalculateService');
 
 const SERVICE_CATEGORY = 'Jasa servis';
 const { BRANCH_IDS } = require('../utils/branchCompat');
+const { isServiceCategoryName } = require('../utils/categoryCompat');
 
 function roundMoney(value) {
   return Math.round(Number(value) || 0);
@@ -707,10 +708,123 @@ async function getReceipt(transactionId, { branchScope }) {
   };
 }
 
+/**
+ * Batalkan transaksi (void): ubah status ke 'cancelled', kembalikan stok produk fisik, dan catat stock_movements.
+ */
+async function cancelTransaction(transactionId, { reason = null } = {}) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const headerRes = await client.query(
+      `SELECT transaction_id, branch_id, status
+       FROM transactions
+       WHERE transaction_id = $1
+       FOR UPDATE`,
+      [transactionId]
+    );
+
+    if (headerRes.rows.length === 0) {
+      throw Object.assign(
+        new Error(`Transaksi ${transactionId} tidak ditemukan`),
+        {
+          status: 404,
+          code: 'TRANSACTION_NOT_FOUND',
+        }
+      );
+    }
+
+    const header = headerRes.rows[0];
+    if (header.status === 'cancelled') {
+      throw Object.assign(
+        new Error(`Transaksi ${transactionId} sudah dibatalkan`),
+        {
+          status: 409,
+          code: 'TRANSACTION_ALREADY_CANCELLED',
+        }
+      );
+    }
+
+    const detailRes = await client.query(
+      `SELECT d.product_id, d.quantity, p.category_name
+       FROM transaction_details d
+       INNER JOIN products p ON p.product_id = d.product_id
+       WHERE d.transaction_id = $1`,
+      [transactionId]
+    );
+
+    const restoredItems = [];
+    for (const line of detailRes.rows) {
+      if (isServiceCategoryName(line.category_name)) {
+        continue;
+      }
+
+      const qty = Number(line.quantity) || 0;
+      if (qty <= 0) {
+        continue;
+      }
+
+      const invRes = await client.query(
+        `UPDATE inventory
+         SET stock_qty = stock_qty + $3,
+             updated_at = NOW()
+         WHERE branch_id = $1 AND product_id = $2
+         RETURNING stock_qty`,
+        [header.branch_id, line.product_id, qty]
+      );
+
+      if (invRes.rows.length > 0) {
+        restoredItems.push({
+          productId: line.product_id,
+          quantity: qty,
+          stockQty: Number(invRes.rows[0].stock_qty),
+        });
+
+        await client.query(
+          `INSERT INTO stock_movements (
+             branch_id,
+             product_id,
+             qty_change,
+             reason,
+             reference_type,
+             reference_id
+           ) VALUES ($1, $2, $3, 'adjustment', 'transaction_cancel', $4)`,
+          [header.branch_id, line.product_id, qty, transactionId]
+        );
+      }
+    }
+
+    await client.query(
+      `UPDATE transactions
+       SET status = 'cancelled',
+           updated_at = NOW()
+       WHERE transaction_id = $1`,
+      [transactionId]
+    );
+
+    await client.query('COMMIT');
+
+    return {
+      transactionId,
+      branchId: header.branch_id,
+      status: 'cancelled',
+      reason: reason || null,
+      restoredItems,
+    };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   createTransaction,
   listTransactions,
   getTransactionById,
   getReceipt,
+  cancelTransaction,
   SERVICE_CATEGORY,
 };

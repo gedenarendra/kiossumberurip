@@ -13,7 +13,7 @@ describe('Feature: Asisten Chatbot (Simulasi Lokal & RBAC)', () => {
     seedSession('cashier');
     renderApp(['/pos']);
 
-    await user.click(screen.getByRole('button', { name: /buka asisten stok dan kasir/i }));
+    await user.click(await screen.findByRole('button', { name: /buka asisten stok dan kasir/i }));
     const panel = screen.getByRole('region', { name: /asisten kios sumber urip/i });
     expect(within(panel).getByText(/asisten stok & kasir/i)).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: /ringkasan omzet/i })).not.toBeInTheDocument();
@@ -53,7 +53,7 @@ describe('Feature: Asisten Chatbot (Simulasi Lokal & RBAC)', () => {
     seedSession('admin');
     renderApp(['/admin/dashboard']);
 
-    await user.click(screen.getByRole('button', { name: /buka asisten stok dan kasir/i }));
+    await user.click(await screen.findByRole('button', { name: /buka asisten stok dan kasir/i }));
     const panel = screen.getByRole('region', { name: /asisten kios sumber urip/i });
 
     await user.click(within(panel).getByRole('button', { name: /ringkasan omzet/i }));
@@ -65,7 +65,7 @@ describe('Feature: Asisten Chatbot (Simulasi Lokal & RBAC)', () => {
     seedSession('cashier');
     renderApp(['/pos']);
 
-    await user.click(screen.getByRole('button', { name: /buka asisten stok dan kasir/i }));
+    await user.click(await screen.findByRole('button', { name: /buka asisten stok dan kasir/i }));
     const panel = screen.getByRole('region', { name: /asisten kios sumber urip/i });
     fireEvent.change(within(panel).getByLabelText(/tulis pertanyaan untuk asisten/i), {
       target: { value: 'harga busi' },
@@ -74,7 +74,7 @@ describe('Feature: Asisten Chatbot (Simulasi Lokal & RBAC)', () => {
     expect(within(panel).getByText(/Busi NGK CPR8EA-9/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: /riwayat nota/i }));
-    await user.click(screen.getByRole('button', { name: /buka asisten stok dan kasir/i }));
+    await user.click(await screen.findByRole('button', { name: /buka asisten stok dan kasir/i }));
     const reopenedPanel = screen.getByRole('region', { name: /asisten kios sumber urip/i });
     expect(within(reopenedPanel).getByText(/Busi NGK CPR8EA-9/i)).toBeInTheDocument();
   });
@@ -84,7 +84,7 @@ describe('Feature: Asisten Chatbot (Simulasi Lokal & RBAC)', () => {
     seedSession('cashier');
     renderApp(['/pos']);
 
-    await user.click(screen.getByRole('button', { name: /buka asisten stok dan kasir/i }));
+    await user.click(await screen.findByRole('button', { name: /buka asisten stok dan kasir/i }));
     const panel = screen.getByRole('region', { name: /asisten kios sumber urip/i });
     const historyBox = within(panel).getByLabelText(/riwayat percakapan asisten/i);
 

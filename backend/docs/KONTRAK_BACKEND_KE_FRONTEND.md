@@ -136,11 +136,15 @@ Kasir **boleh** transaksi tanpa PATCH cabang jika `branchId` home sudah ada di J
 | Method | Path | Kasir | Admin |
 |--------|------|:-----:|:-----:|
 | GET | `/branches` | ✓ | ✓ |
+| POST / PATCH | `/branches`, `/branches/:branchId` | ✗ | ✓ |
 | GET | `/categories` | ✓ | ✓ |
+| POST / PATCH | `/categories`, `/categories/:categoryName` | ✗ | ✓ |
 | GET | `/customers?customerType=&search=&limit=&offset=` | ✓ | ✓ |
 | GET | `/products?search=&category=&limit=&offset=` | ✓ | ✓ |
+| POST / PATCH | `/products`, `/products/:productId` | ✗ | ✓ |
 | GET | `/services?…` | ✓ | ✓ |
 | GET | `/discount-rules` | ✓ | ✓ |
+| PUT / PATCH | `/discount-rules` | ✗ | ✓ |
 | GET | `/products/costs` | ✗ | ✓ |
 
 ### Operasional kasir
@@ -155,6 +159,7 @@ Kasir **boleh** transaksi tanpa PATCH cabang jika `branchId` home sudah ada di J
 | GET | `/transactions` | Riwayat; `meta.total` untuk paginasi |
 | GET | `/transactions/:transactionId` | Detail; financials hanya bermakna untuk admin |
 | GET | `/transactions/:transactionId/receipt` | Nota ringkas |
+| POST | `/transactions/:transactionId/cancel` | **Admin saja** (juga alias `PATCH`); void transaksi + kembalikan stok fisik + log `stock_movements` |
 
 ### Dasbor pemilik (admin)
 
@@ -173,6 +178,7 @@ Kasir **boleh** transaksi tanpa PATCH cabang jika `branchId` home sudah ada di J
 | POST | `/restock-drafts` |
 | POST | `/restock-drafts/from-recommendations` |
 | PATCH | `/restock-drafts/:draftId` |
+| POST | `/restock-drafts/:draftId/receive` (tandai `received` + tambah `inventory.stock_qty` + log `stock_movements`) |
 | DELETE | `/restock-drafts/:draftId` (hanya `status === "draft"`) |
 
 ---
@@ -316,8 +322,7 @@ Status draf: `draft` → `approved` | `rejected` | `ordered`. Hanya `draft` yang
 | Proxy **GenAI** / FastAPI | Tahap 11 — chatbot belum di backend |
 | `GET …/stock_risk_classification` | CSV DS ada; endpoint belum |
 | Embed **Streamlit** | Keputusan tim / tahap 12 |
-| Restock → **update stok** otomatis | Tidak ada; inventori berubah lewat `POST /transactions` atau koreksi manual `POST /inventory/adjust` (admin) |
-| Refund / void transaksi | Tidak ada endpoint |
+| Restock → **update stok** otomatis | Lewat `POST /restock-drafts/:draftId/receive` (status `ordered`/`approved` → `received` otomatis menambah `inventory.stock_qty`) |
 | Deploy staging URL tetap | Setelah tahap 15–16; sementara `localhost` |
 
 ---

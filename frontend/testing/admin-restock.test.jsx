@@ -13,12 +13,12 @@ describe('Feature: Draf Restock Pemasok', () => {
     seedSession('admin');
     renderApp(['/admin/restock']);
 
-    await user.selectOptions(screen.getByLabelText(/cabang tujuan/i), '3');
+    await user.selectOptions(await screen.findByLabelText(/cabang tujuan/i), '3');
     fireEvent.change(screen.getByLabelText(/jumlah pengadaan/i), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText(/nama pemasok/i), {
       target: { value: 'CV Bali Motor Parts' },
     });
-    await user.click(screen.getByRole('button', { name: /simpan draf restock/i }));
+    await user.click(await screen.findByRole('button', { name: /simpan draf restock/i }));
 
     const card = screen.getByText(/cv bali motor parts/i).closest('article');
     await user.click(within(card).getByRole('button', { name: /ajukan ke pemasok/i }));
@@ -33,7 +33,7 @@ describe('Feature: Draf Restock Pemasok', () => {
     seedSession('admin');
     renderApp(['/admin/restock']);
 
-    await user.click(screen.getByRole('button', { name: /simpan draf restock/i }));
+    await user.click(await screen.findByRole('button', { name: /simpan draf restock/i }));
     expect(screen.getByText(/nama pemasok wajib diisi/i)).toBeInTheDocument();
   });
 });

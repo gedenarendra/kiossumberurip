@@ -1,26 +1,37 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/context/auth/AuthContext";
-import { isMockApiEnabled } from "@/hooks/auth/sessionHelpers";
+import { isMockApiEnabled } from "@/services/auth/sessionHelpers";
 import {
-  adjustInventoryApi,
-  createRestockDraftApi,
   createRestockFromRecommendationsApi,
-  createTransactionApi,
-  deleteRestockDraftApi,
-  fetchBranchInventoryApi,
   fetchDashboardSummaryApi,
   fetchDemandForecastApi,
   fetchRestockRecommendationsApi,
   fetchStoreInitialData,
-  updateRestockDraftApi,
-} from "@/hooks/api/backendServices";
-import { addItemToCart, updateCartItemQty } from "@/hooks/transaction/cartHooks";
-import { cancelTransactionById, processTransaction } from "@/hooks/transaction/transactionService";
-import { createCatalogItem, editCatalogItem } from "@/hooks/catalog/itemHooks";
-import { createCategory, editCategory } from "@/hooks/catalog/categoryBranchHooks";
-import { normalizeDiscountRule } from "@/hooks/catalog/discountHooks";
-import { setBranchStock, stepBranchStock } from "@/hooks/catalog/stockHooks";
-import { advanceRestockDraft, buildRestockDraft } from "@/hooks/restock/restockHooks";
+} from "@/services/api/backendServices";
+import {
+  addItemToCart,
+  updateCartItemQty,
+} from "@/services/transaction/cartService";
+import { editCategory } from "@/services/catalog/categoryBranchService";
+import { setBranchStock } from "@/services/catalog/stockService";
+import { createWelcomeMessage } from "@/services/chatbot/chatbotService";
+import {
+  addCatalogItemAction,
+  addCategoryAction,
+  adjustBranchStockAction,
+  cancelTransactionAction,
+  createRestockDraftAction,
+  createTransactionAction,
+  deleteRestockDraftAction,
+  hydrateTransactionDetailAction,
+  receiveRestockDraftAction,
+  stepItemStockAction,
+  updateCatalogItemAction,
+  updateCategoryAction,
+  updateDiscountRuleAction,
+  updateRestockStatusAction,
+} from "@/services/store/storeActions";
+import { DEFAULT_DISCOUNT_RULE } from "@/data/appConfig";
 import {
   INITIAL_POS_CHECKOUT,
   STORE_INITIAL_DATA,
@@ -41,61 +52,78 @@ const INITIAL_DASHBOARD_ANALYTICS = {
   isLoading: false,
 };
 
-function createWelcomeMessage(role) {
-  const isAdmin = role === 'admin';
-  return {
-    id: 'welcome',
-    sender: 'assistant',
-    text: isAdmin
-      ? 'Halo. Tanyakan harga suku cadang, cek stok cabang, aturan diskon pelanggan, atau ringkasan omzet.'
-      : 'Halo. Tanyakan harga suku cadang, cek stok cabang, atau aturan diskon pelanggan.',
-  };
-}
-
 export function StoreProvider({ children }) {
   const { user, branches, activeBranch } = useAuth();
   const currentUserKey = user ? `${user.id}:${user.role}` : null;
   const activeBranchId = activeBranch?.id;
 
   const [items, setItems] = useState(() =>
-    loadStoreJson(STORE_STORAGE_KEYS.items, STORE_INITIAL_DATA.items),
+    isMockApiEnabled()
+      ? loadStoreJson(STORE_STORAGE_KEYS.items, STORE_INITIAL_DATA.items)
+      : [],
   );
   const [transactions, setTransactions] = useState(() =>
-    loadStoreJson(
-      STORE_STORAGE_KEYS.transactions,
-      STORE_INITIAL_DATA.transactions,
-    ),
+    isMockApiEnabled()
+      ? loadStoreJson(
+          STORE_STORAGE_KEYS.transactions,
+          STORE_INITIAL_DATA.transactions,
+        )
+      : [],
   );
   const [restockDrafts, setRestockDrafts] = useState(() =>
-    loadStoreJson(
-      STORE_STORAGE_KEYS.restocks,
-      STORE_INITIAL_DATA.restockDrafts,
-    ),
+    isMockApiEnabled()
+      ? loadStoreJson(
+          STORE_STORAGE_KEYS.restocks,
+          STORE_INITIAL_DATA.restockDrafts,
+        )
+      : [],
   );
   const [categories, setCategories] = useState(() =>
-    loadStoreJson(STORE_STORAGE_KEYS.categories, STORE_INITIAL_DATA.categories),
+    isMockApiEnabled()
+      ? loadStoreJson(
+          STORE_STORAGE_KEYS.categories,
+          STORE_INITIAL_DATA.categories,
+        )
+      : [],
   );
-  const [discountRule, setDiscountRule] = useState(loadInitialDiscountRule);
+  const [discountRule, setDiscountRule] = useState(() =>
+    isMockApiEnabled() ? loadInitialDiscountRule() : DEFAULT_DISCOUNT_RULE,
+  );
   const [customers, setCustomers] = useState([]);
   const [cart, setCart] = useState([]);
   const [posCheckout, setPosCheckout] = useState(INITIAL_POS_CHECKOUT);
-  const [prevChatUserKey, setPrevChatUserKey] = useState(currentUserKey);
-  const [chatMessages, setChatMessages] = useState(() => [createWelcomeMessage(user?.role)]);
-  const [dashboardAnalytics, setDashboardAnalytics] = useState(INITIAL_DASHBOARD_ANALYTICS);
+  const [chatMessages, setChatMessages] = useState(() => [
+    createWelcomeMessage(user?.role),
+  ]);
+  const [dashboardAnalytics, setDashboardAnalytics] = useState(
+    INITIAL_DASHBOARD_ANALYTICS,
+  );
   const [isSyncingBackend, setIsSyncingBackend] = useState(false);
+  const dashboardReqIdRef = useRef(0);
+  const prevUserKeyRef = useRef(currentUserKey);
+  const dashboardAnalyticsRef = useRef(dashboardAnalytics);
+  useEffect(() => {
+    dashboardAnalyticsRef.current = dashboardAnalytics;
+  }, [dashboardAnalytics]);
 
   // Reset riwayat chat & cache analitik otomatis saat logout atau berganti akun/role agar data sensitif tidak bocor.
-  if (currentUserKey !== prevChatUserKey) {
-    setPrevChatUserKey(currentUserKey);
-    setChatMessages([createWelcomeMessage(user?.role)]);
-    setDashboardAnalytics(INITIAL_DASHBOARD_ANALYTICS);
-  }
+  useEffect(() => {
+    if (prevUserKeyRef.current !== currentUserKey) {
+      prevUserKeyRef.current = currentUserKey;
+      Promise.resolve().then(() => {
+        setChatMessages([createWelcomeMessage(user?.role)]);
+        setDashboardAnalytics(INITIAL_DASHBOARD_ANALYTICS);
+      });
+    }
+  }, [currentUserKey, user?.role]);
 
   useEffect(() => {
     if (isMockApiEnabled() || !user) return undefined;
 
     let cancelled = false;
-    setIsSyncingBackend(true);
+    Promise.resolve().then(() => {
+      if (!cancelled) setIsSyncingBackend(true);
+    });
     fetchStoreInitialData({
       isAdmin: user.role === "admin",
       activeBranchId,
@@ -113,7 +141,10 @@ export function StoreProvider({ children }) {
         }
       })
       .catch((err) => {
-        console.warn("[StoreContext] Gagal memuat data awal dari backend:", err?.message || err);
+        console.warn(
+          "[StoreContext] Gagal memuat data awal dari backend:",
+          err?.message || err,
+        );
       })
       .finally(() => {
         if (!cancelled) setIsSyncingBackend(false);
@@ -124,47 +155,88 @@ export function StoreProvider({ children }) {
     };
   }, [currentUserKey, activeBranchId]);
 
+  useEffect(() => {
+    if (!Array.isArray(branches) || branches.length === 0) return undefined;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setItems((prev) => {
+        let changed = false;
+        const next = prev.map((item) => {
+          if (item.category === "Jasa" || item.isService) return item;
+          const stockMap = item.stockByBranch || {};
+          let itemChanged = false;
+          let nextStockMap = stockMap;
+          for (const b of branches) {
+            if (stockMap[b.id] === undefined) {
+              if (!itemChanged) {
+                nextStockMap = { ...stockMap };
+                itemChanged = true;
+              }
+              nextStockMap[b.id] = 0;
+            }
+          }
+          if (!itemChanged) return item;
+          changed = true;
+          return { ...item, stockByBranch: nextStockMap };
+        });
+        return changed ? next : prev;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [branches]);
+
   const appendChatMessages = (userText, assistantText) => {
     const now = Date.now();
     setChatMessages((prev) => [
       ...prev,
-      { id: `u-${now}`, sender: 'user', text: userText },
-      { id: `a-${now + 1}`, sender: 'assistant', text: assistantText },
+      { id: `u-${now}`, sender: "user", text: userText },
+      { id: `a-${now + 1}`, sender: "assistant", text: assistantText },
     ]);
   };
 
-  const loadDashboardAnalytics = async (branchId = "all", { force = false } = {}) => {
-    if (isMockApiEnabled() || !user || user.role !== "admin") return null;
-    if (
-      !force &&
-      dashboardAnalytics.loadedBranchId === branchId &&
-      dashboardAnalytics.summary
-    ) {
-      return dashboardAnalytics;
-    }
+  const loadDashboardAnalytics = useCallback(
+    async (branchId = "all", { force = false } = {}) => {
+      if (isMockApiEnabled() || !user || user.role !== "admin") return null;
+      const currentAnalytics = dashboardAnalyticsRef.current;
+      if (
+        !force &&
+        currentAnalytics.loadedBranchId === branchId &&
+        currentAnalytics.summary
+      ) {
+        return currentAnalytics;
+      }
 
-    setDashboardAnalytics((prev) => ({ ...prev, isLoading: true }));
-    try {
-      const [summaryRes, restockRes, forecastRes] = await Promise.all([
-        fetchDashboardSummaryApi(),
-        fetchRestockRecommendationsApi(branchId),
-        fetchDemandForecastApi(),
-      ]);
-      const next = {
-        summary: summaryRes.summary,
-        disclaimer: summaryRes.meta?.disclaimer || restockRes.meta?.disclaimer || "",
-        restockRecommendations: restockRes.rows,
-        demandForecast: forecastRes.rows,
-        loadedBranchId: branchId,
-        isLoading: false,
-      };
-      setDashboardAnalytics(next);
-      return next;
-    } catch (err) {
-      setDashboardAnalytics((prev) => ({ ...prev, isLoading: false }));
-      throw err;
-    }
-  };
+      const reqId = ++dashboardReqIdRef.current;
+      setDashboardAnalytics((prev) => ({ ...prev, isLoading: true }));
+      try {
+        const [summaryRes, restockRes, forecastRes] = await Promise.all([
+          fetchDashboardSummaryApi(),
+          fetchRestockRecommendationsApi(branchId),
+          fetchDemandForecastApi(),
+        ]);
+        if (reqId !== dashboardReqIdRef.current) return null;
+        const next = {
+          summary: summaryRes.summary,
+          disclaimer:
+            summaryRes.meta?.disclaimer || restockRes.meta?.disclaimer || "",
+          restockRecommendations: restockRes.rows,
+          demandForecast: forecastRes.rows,
+          loadedBranchId: branchId,
+          isLoading: false,
+        };
+        setDashboardAnalytics(next);
+        return next;
+      } catch (err) {
+        if (reqId !== dashboardReqIdRef.current) return null;
+        setDashboardAnalytics((prev) => ({ ...prev, isLoading: false }));
+        throw err;
+      }
+    },
+    [user],
+  );
 
   const updatePosCheckout = (updates) => {
     setPosCheckout((prev) => ({ ...prev, ...updates }));
@@ -218,134 +290,136 @@ export function StoreProvider({ children }) {
   };
 
   const createTransaction = async (payload) => {
-    if (!isMockApiEnabled()) {
-      const created = await createTransactionApi(payload, branches);
-      setTransactions((prev) => [created, ...prev]);
-      try {
-        const invRows = await fetchBranchInventoryApi(payload.branchId);
-        setItems((prevItems) =>
-          prevItems.map((item) => {
-            const match = invRows.find((r) => (r.productId || r.product_id) === item.id);
-            if (!match) return item;
-            return {
-              ...item,
-              stockByBranch: {
-                ...item.stockByBranch,
-                [payload.branchId]: Number(match.stockQty ?? match.stock_qty ?? 0),
-              },
-            };
-          }),
-        );
-      } catch {
-        // Ignore inventory refresh failure after successful checkout
-      }
-      setCart([]);
-      setPosCheckout(INITIAL_POS_CHECKOUT);
-      return created;
+    const res = await createTransactionAction({ items, transactions, branches, discountRule, payload });
+    if (!res.isMock) {
+      setTransactions((prev) => [res.transaction, ...prev]);
+      if (res.syncedItems) setItems(res.syncedItems);
+    } else {
+      saveItems(res.nextItems);
+      saveTransactions(res.nextTransactions);
     }
-
-    const { transaction, nextItems, nextTransactions } = processTransaction(
-      items,
-      transactions,
-      payload,
-      discountRule,
-    );
-    saveItems(nextItems);
-    saveTransactions(nextTransactions);
     setCart([]);
     setPosCheckout(INITIAL_POS_CHECKOUT);
-    return transaction;
+    return res.transaction;
   };
 
-  const cancelTransaction = (transactionId) => {
-    const { cancelled, nextItems, nextTransactions } = cancelTransactionById(
-      items,
-      transactions,
-      transactionId,
-    );
-    saveItems(nextItems);
-    saveTransactions(nextTransactions);
-    return cancelled;
+  const hydrateTransactionDetail = useCallback(
+    async (trx, isAdmin) => {
+      const res = await hydrateTransactionDetailAction(trx, isAdmin, branches);
+      if (res.hydrated) {
+        setTransactions((prev) =>
+          prev.map((item) => (item.id === trx.id ? { ...item, ...res.transaction } : item)),
+        );
+      }
+      return res.transaction;
+    },
+    [branches],
+  );
+
+  const cancelTransaction = async (transactionId, reason) => {
+    const res = await cancelTransactionAction({ items, transactions, branches, transactionId, reason });
+    if (!res.isMock) {
+      setTransactions((prev) =>
+        prev.map((t) => (t.id === transactionId ? { ...t, status: "Dibatalkan" } : t)),
+      );
+      if (res.restoredItems.length > 0 && res.feBranchId) {
+        setItems((prev) => {
+          let next = prev;
+          for (const restored of res.restoredItems) {
+            next = setBranchStock(next, restored.productId, res.feBranchId, Number(restored.stockQty ?? 0));
+          }
+          return next;
+        });
+      }
+      return res.result;
+    }
+    saveItems(res.nextItems);
+    saveTransactions(res.nextTransactions);
+    return res.cancelled;
   };
 
   const adjustBranchStock = async (itemId, branchId, nextQty) => {
-    if (!isMockApiEnabled()) {
-      const updated = await adjustInventoryApi({
-        branchId,
-        productId: itemId,
-        stockQty: nextQty,
-      });
-      const resolvedQty = Number(updated?.stockQty ?? updated?.stock_qty ?? nextQty);
-      setItems((prev) => setBranchStock(prev, itemId, branchId, resolvedQty));
-      return resolvedQty;
+    const res = await adjustBranchStockAction(items, itemId, branchId, nextQty);
+    if (!res.isMock) {
+      setItems((prev) => setBranchStock(prev, itemId, branchId, res.resolvedQty));
+    } else {
+      saveItems(res.nextItems);
     }
-
-    saveItems(setBranchStock(items, itemId, branchId, nextQty));
-    return nextQty;
+    return res.resolvedQty;
   };
 
   const stepItemStock = async (itemId, branchId, delta) => {
-    if (!isMockApiEnabled()) {
-      const updated = await adjustInventoryApi({
-        branchId,
-        productId: itemId,
-        delta,
-      });
-      const nextQty = Number(updated?.stockQty ?? updated?.stock_qty ?? 0);
-      setItems((prev) => setBranchStock(prev, itemId, branchId, nextQty));
-      return nextQty;
+    const res = await stepItemStockAction(items, itemId, branchId, delta);
+    if (!res.isMock) {
+      setItems((prev) => setBranchStock(prev, itemId, branchId, res.nextQty));
+    } else {
+      saveItems(res.nextItems);
     }
-
-    const { nextQty, nextItems } = stepBranchStock(
-      items,
-      itemId,
-      branchId,
-      delta,
-    );
-    saveItems(nextItems);
-    return nextQty;
+    return res.nextQty;
   };
 
-  const addCatalogItem = (payload) => {
-    const { newItem, nextItems } = createCatalogItem(items, payload);
-    saveItems(nextItems);
-    return newItem;
+  const addCatalogItem = async (payload) => {
+    const res = await addCatalogItemAction(items, branches, payload);
+    if (!res.isMock) {
+      setItems((prev) => [res.item, ...prev]);
+    } else {
+      saveItems(res.nextItems);
+    }
+    return res.item;
   };
 
-  const updateCatalogItem = (itemId, updates) => {
-    saveItems(editCatalogItem(items, itemId, updates));
+  const updateCatalogItem = async (itemId, updates) => {
+    const res = await updateCatalogItemAction(items, itemId, updates);
+    if (!res.isMock) {
+      setItems((prev) => prev.map((item) => (item.id === itemId ? { ...item, ...res.updated } : item)));
+      return res.updated;
+    }
+    saveItems(res.nextItems);
+    return null;
   };
 
-  const addCategory = (payload) => {
-    const { newCategory, nextCategories } = createCategory(categories, payload);
-    saveCategories(nextCategories);
-    return newCategory;
+  const addCategory = async (payload) => {
+    const res = await addCategoryAction(categories, payload);
+    if (!res.isMock) {
+      setCategories((prev) => [...prev, res.category]);
+    } else {
+      saveCategories(res.nextCategories);
+    }
+    return res.category;
   };
 
-  const updateCategory = (categoryId, updates) => {
-    saveCategories(editCategory(categories, categoryId, updates));
+  const updateCategory = async (categoryId, updates) => {
+    const res = await updateCategoryAction(categories, categoryId, updates);
+    if (!res.isMock) {
+      if (res.backendUpdated) {
+        setCategories((prev) => prev.map((c) => (c.id === categoryId ? { ...c, ...res.backendUpdated } : c)));
+        return res.backendUpdated;
+      }
+      setCategories((prev) => editCategory(prev, categoryId, updates));
+      return null;
+    }
+    saveCategories(res.nextCategories);
+    return null;
   };
 
-  const updateDiscountRule = (ruleInput) => {
-    const normalized = normalizeDiscountRule(ruleInput);
-    saveDiscountRule(normalized);
-    return normalized;
+  const updateDiscountRule = async (ruleInput) => {
+    const res = await updateDiscountRuleAction(ruleInput);
+    if (!res.isMock) {
+      setDiscountRule(res.rule);
+    } else {
+      saveDiscountRule(res.rule);
+    }
+    return res.rule;
   };
 
   const createRestockDraft = async (payload, branchList) => {
-    if (!isMockApiEnabled()) {
-      const created = await createRestockDraftApi(payload, branchList || branches);
-      setRestockDrafts((prev) => [created, ...prev]);
-      return created;
+    const res = await createRestockDraftAction({ items, restockDrafts, branches, payload, branchList });
+    if (!res.isMock) {
+      setRestockDrafts((prev) => [res.draft, ...prev]);
+    } else {
+      saveRestocks(res.nextDrafts);
     }
-    const { draft, nextDrafts } = buildRestockDraft(
-      items,
-      restockDrafts,
-      payload,
-      branchList || branches,
-    );
-    saveRestocks(nextDrafts);
-    return draft;
+    return res.draft;
   };
 
   const createRestockFromRecommendations = async (options) => {
@@ -357,29 +431,36 @@ export function StoreProvider({ children }) {
   };
 
   const updateRestockStatus = async (draftId, nextStatus) => {
-    if (!isMockApiEnabled()) {
-      const updated = await updateRestockDraftApi(draftId, { status: nextStatus }, branches);
-      setRestockDrafts((prev) => prev.map((d) => (d.id === draftId ? updated : d)));
-      return updated;
+    const res = await updateRestockStatusAction({ items, restockDrafts, branches, draftId, nextStatus });
+    if (!res.isMock) {
+      setRestockDrafts((prev) => prev.map((d) => (d.id === draftId ? res.updated : d)));
+      return res.updated;
     }
-    const { nextItems, nextDrafts } = advanceRestockDraft(
-      items,
-      restockDrafts,
-      draftId,
-      nextStatus,
-    );
-    if (nextItems !== items) saveItems(nextItems);
-    saveRestocks(nextDrafts);
+    if (res.nextItems !== items) saveItems(res.nextItems);
+    saveRestocks(res.nextDrafts);
     return null;
   };
 
-  const deleteRestockDraft = async (draftId) => {
+  const receiveRestockDraft = async (draftId, options = {}) => {
     if (!isMockApiEnabled()) {
-      await deleteRestockDraftApi(draftId);
+      const { received, feBranchId } = await receiveRestockDraftAction({ branches, draftId, options });
+      setRestockDrafts((prev) => prev.map((d) => (d.id === draftId ? received : d)));
+      if (feBranchId) {
+        setItems((prev) => setBranchStock(prev, received.itemId, feBranchId, received.stockQty));
+      }
+      return received;
+    }
+
+    return updateRestockStatus(draftId, "Diterima");
+  };
+
+  const deleteRestockDraft = async (draftId) => {
+    const res = await deleteRestockDraftAction(restockDrafts, draftId);
+    if (!res.isMock) {
       setRestockDrafts((prev) => prev.filter((d) => d.id !== draftId));
       return;
     }
-    saveRestocks(restockDrafts.filter((d) => d.id !== draftId));
+    saveRestocks(res.nextDrafts);
   };
 
   const resetMockData = () => {
@@ -393,43 +474,62 @@ export function StoreProvider({ children }) {
     setChatMessages([createWelcomeMessage(user?.role)]);
   };
 
+  const value = useMemo(
+    () => ({
+      items,
+      transactions,
+      restockDrafts,
+      categories,
+      discountRule,
+      customers,
+      cart,
+      posCheckout,
+      chatMessages,
+      dashboardAnalytics,
+      isSyncingBackend,
+      appendChatMessages,
+      loadDashboardAnalytics,
+      updatePosCheckout,
+      addToCart,
+      updateCartQty,
+      removeFromCart,
+      clearCart,
+      createTransaction,
+      hydrateTransactionDetail,
+      cancelTransaction,
+      adjustBranchStock,
+      stepItemStock,
+      addCatalogItem,
+      updateCatalogItem,
+      addCategory,
+      updateCategory,
+      updateDiscountRule,
+      createRestockDraft,
+      createRestockFromRecommendations,
+      updateRestockStatus,
+      receiveRestockDraft,
+      deleteRestockDraft,
+      resetMockData,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      items,
+      transactions,
+      restockDrafts,
+      categories,
+      discountRule,
+      customers,
+      cart,
+      posCheckout,
+      chatMessages,
+      dashboardAnalytics,
+      isSyncingBackend,
+      loadDashboardAnalytics,
+    ],
+  );
+
   return (
-    <StoreContext.Provider
-      value={{
-        items,
-        transactions,
-        restockDrafts,
-        categories,
-        discountRule,
-        customers,
-        cart,
-        posCheckout,
-        chatMessages,
-        dashboardAnalytics,
-        isSyncingBackend,
-        appendChatMessages,
-        loadDashboardAnalytics,
-        updatePosCheckout,
-        addToCart,
-        updateCartQty,
-        removeFromCart,
-        clearCart,
-        createTransaction,
-        cancelTransaction,
-        adjustBranchStock,
-        stepItemStock,
-        addCatalogItem,
-        updateCatalogItem,
-        addCategory,
-        updateCategory,
-        updateDiscountRule,
-        createRestockDraft,
-        createRestockFromRecommendations,
-        updateRestockStatus,
-        deleteRestockDraft,
-        resetMockData,
-      }}
-    >
+    <StoreContext.Provider value={value}>
       {children}
     </StoreContext.Provider>
   );

@@ -72,6 +72,11 @@ export const RESTOCK_STATUS_STYLES = {
   Draft: 'border-stone-300 bg-stone-100 text-zinc-700',
   Diajukan: 'border-amber-200 bg-amber-50 text-amber-800',
   Diterima: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  draft: 'border-stone-300 bg-stone-100 text-zinc-700',
+  approved: 'border-sky-200 bg-sky-50 text-sky-800',
+  ordered: 'border-amber-200 bg-amber-50 text-amber-800',
+  rejected: 'border-red-200 bg-red-50 text-red-700',
+  received: 'border-emerald-200 bg-emerald-50 text-emerald-700',
 };
 
 export const CHATBOT_QUICK_PROMPTS = [
@@ -90,4 +95,20 @@ export const HTTP_STATUS_MESSAGES = {
   422: 'Data tidak dapat diproses oleh server.',
   500: 'Terjadi kesalahan pada server. Silakan coba lagi.',
   502: 'Layanan AI sedang tidak tersedia. Silakan coba beberapa saat lagi.',
+};
+
+export const DEFAULT_DISCOUNT_RULE = {
+  isActive: true,
+  ratesByType: {
+    rekanan: { partsPercent: 10, servicePercent: 0 },
+    keluarga: { partsPercent: 15, servicePercent: 10 },
+    pemerintahan: { partsPercent: 5, servicePercent: 5 },
+  },
+};
+
+export const CUSTOMER_TYPE_DESCRIPTIONS = {
+  umum: 'Pelanggan reguler tanpa potongan harga khusus.',
+  rekanan: 'Bengkel mitra dan pelanggan langganan usaha.',
+  keluarga: 'Anggota keluarga pemilik dan kerabat dekat.',
+  pemerintahan: 'Kendaraan dinas instansi dan lembaga pemerintah.',
 };

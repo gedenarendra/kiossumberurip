@@ -15,5 +15,10 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./testing/setup.js"],
     include: ["testing/**/*.test.{js,jsx}"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{js,jsx}"],
+      exclude: ["src/main.jsx"],
+    },
   },
 });

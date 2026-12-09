@@ -40,6 +40,10 @@ kiosUrip/
 │   ├── index.css                        # Konfigurasi tema Tailwind CSS v4 & design tokens
 │   │
 │   ├── components/                      # Komponen UI terkelompok berdasarkan fokus
+│   │   ├── analytics/                   # Komponen visual analitik lanjutan
+│   │   │   ├── AnalyticsPrimitives.jsx  # Komponen kartu KPI, tooltip, badge margin, & skeleton
+│   │   │   ├── SalesAnalyticsTab.jsx    # Tab Penjualan (KPI, tren mingguan, kategori, pola harian)
+│   │   │   └── StockForecast.jsx        # Tabel rekomendasi restock & grafik prediksi permintaan
 │   │   ├── ChatbotWidget.jsx            # Panel asisten chatbot lokal mengambang
 │   │   ├── ReceiptModal.jsx             # Modal pratinjau & cetak ulang nota transaksi
 │   │   ├── common/                      # Komponen UI umum lintas halaman
@@ -77,29 +81,43 @@ kiosUrip/
 │   │   ├── appConfig.js                 # Rute navigasi, metode bayar, tipe & batas diskon pelanggan
 │   │   └── mockData.js                  # Data awal cabang, user demo, katalog, transaksi, & draf restock
 │   │
-│   ├── hooks/                           # Logika bisnis murni & custom hook UI terkelompok per domain
+│   ├── hooks/                           # React custom hooks (use*) untuk state & side-effect UI
+│   │   ├── analytics/
+│   │   │   └── useAdminAnalytics.js     # Fetch, filter, dan olah data analitik lanjutan
+│   │   ├── pos/
+│   │   │   └── usePosBackendSync.js     # Sinkronisasi pencarian produk & kalkulasi diskon backend POS
+│   │   └── ui/
+│   │       ├── useModalFocus.js         # Custom hook aksesibilitas focus-trap & Escape modal
+│   │       └── usePagination.js         # Custom hook paginasi client-side untuk tabel & daftar
+│   │
+│   ├── services/                        # Logika bisnis murni, API client, & mapper (non-React)
+│   │   ├── api/
+│   │   │   ├── backendMappers.js        # Pemetaan payload & response backend
+│   │   │   └── backendServices.js       # Seluruh pemanggilan endpoint apiClient
 │   │   ├── auth/
 │   │   │   ├── authService.js           # Autentikasi mock/API, logout, & pindah cabang aktif
 │   │   │   └── sessionHelpers.js        # Sanitasi sesi tersimpan, cabang default, & menu per role
 │   │   ├── catalog/
-│   │   │   ├── categoryBranchHooks.js   # CRUD kategori & cabang operasional
-│   │   │   ├── discountHooks.js         # Validasi aturan & batas diskon per tipe pelanggan
-│   │   │   ├── itemHooks.js             # Normalisasi & CRUD item katalog
-│   │   │   └── stockHooks.js            # Status risiko stok, filter inventaris, & penyesuaian stok
+│   │   │   ├── categoryBranchService.js # CRUD kategori & cabang operasional
+│   │   │   ├── discountService.js       # Validasi aturan & batas diskon per tipe pelanggan
+│   │   │   ├── itemService.js           # Normalisasi & CRUD item katalog
+│   │   │   └── stockService.js          # Status risiko stok, filter inventaris, & penyesuaian stok
 │   │   ├── chatbot/
-│   │   │   └── chatbotHooks.js          # Generator balasan asisten lokal & pembatasan akses RBAC
+│   │   │   └── chatbotService.js        # Generator balasan asisten lokal & pembatasan akses RBAC
 │   │   ├── restock/
-│   │   │   └── restockHooks.js          # Pembuatan & pembaruan status draf restock pemasok
-│   │   ├── transaction/
-│   │   │   ├── cartHooks.js             # Filter katalog POS, keranjang, & kalkulasi diskon/total
-│   │   │   ├── dashboardHooks.js        # Ringkasan omzet, rata-rata nota, & breakdown 3 cabang
-│   │   │   └── transactionService.js    # Filter nota, proses transaksi, & pembatalan + pulih stok
-│   │   └── ui/
-│   │       └── usePagination.js         # Custom hook paginasi client-side untuk tabel & daftar
+│   │   │   └── restockService.js        # Pembuatan & pembaruan status draf restock pemasok
+│   │   ├── store/
+│   │   │   └── storeActions.js          # Orkestrasi aksi mock-vs-API untuk StoreContext
+│   │   └── transaction/
+│   │       ├── analyticsService.js      # Agregasi & format data analitik lanjutan
+│   │       ├── cartService.js           # Filter katalog POS, keranjang, & kalkulasi diskon/total
+│   │       ├── dashboardService.js      # Ringkasan omzet, rata-rata nota, & breakdown 3 cabang
+│   │       └── transactionService.js    # Filter nota, proses transaksi, & pembatalan + pulih stok
 │   │
 │   ├── lib/                             # Utilitas teknis & konfigurasi HTTP client
-│   │   ├── api.js                       # Instance Axios, token header, & handler 401 Unauthorized
-│   │   └── utils.js                     # Helper className (cn), formatRupiah, & badge risiko stok
+│   │   ├── api.js                       # Instance Axios, token header, & handler 401/428
+│   │   ├── csv.js                       # Helper serialisasi & download CSV aman (anti-formula injection)
+│   │   └── utils.js                     # Helper className (cn), formatRupiah, tanggal, & badge stok
 │   │
 │   └── pages/                           # Halaman utama per rute aplikasi
 │       ├── AdminDashboardPage.jsx       # Dasbor analitik omzet & stok per cabang (Admin)
@@ -125,10 +143,11 @@ kiosUrip/
     └── security-validation.test.jsx     # Pengujian XSS, SQL injection, storage tampering, & ErrorBoundary
 ```
 
-## Prinsip Pemisahan Tanggung Jawab (*Separation of Concerns*)
+## Prinsip Pemisahan Tanggung Jawab (_Separation of Concerns_)
 
 - **`pages/`**: Mengatur komposisi halaman dan rute tanpa menyimpan detail UI berulang.
 - **`components/`**: Komponen UI murni yang dikelompokkan berdasarkan domain (`common`, `layout`, `master`, `pos`).
 - **`context/`**: Menyimpan state global React dan terpisah dari helper `localStorage` (`*Storage.js`) serta tampilan toast (`ToastList.jsx`).
-- **`hooks/`**: Menampung aturan bisnis dan perhitungan domain secara terisolasi agar mudah diuji langsung lewat unit test.
+- **`hooks/`**: Menyimpan React custom hooks (`use*`) untuk sinkronisasi side-effect dan state UI.
+- **`services/`**: Menampung API calls, mapper, serta aturan bisnis murni (non-React) agar mudah diuji langsung lewat unit test.
 - **`data/`**: Menyimpan seluruh konfigurasi statis dan mock data awal di satu tempat.

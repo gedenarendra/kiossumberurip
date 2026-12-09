@@ -10,6 +10,7 @@ const {
   fromRecommendationsBody,
   updateRestockDraftBody,
   draftIdParams,
+  receiveRestockDraftBody,
 } = require('../validators/restockDraftValidator');
 const restockDraftController = require('../controllers/restockDraftController');
 
@@ -39,6 +40,12 @@ router.patch(
   '/:draftId',
   validate({ params: draftIdParams, body: updateRestockDraftBody }),
   restockDraftController.updateDraft
+);
+
+router.post(
+  '/:draftId/receive',
+  validate({ params: draftIdParams, body: receiveRestockDraftBody }),
+  restockDraftController.receiveDraft
 );
 
 router.delete(

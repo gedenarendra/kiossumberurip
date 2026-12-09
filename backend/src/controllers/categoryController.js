@@ -18,4 +18,30 @@ async function listCategories(req, res, next) {
   }
 }
 
-module.exports = { listCategories };
+async function createCategory(req, res, next) {
+  try {
+    const created = await categoryService.createCategory(req.body);
+    return success(res, created, {
+      status: 201,
+      meta: syntheticMeta({ categoryName: created.categoryName }),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function updateCategory(req, res, next) {
+  try {
+    const updated = await categoryService.updateCategory(
+      req.params.categoryName,
+      req.body
+    );
+    return success(res, updated, {
+      meta: syntheticMeta({ categoryName: updated.categoryName }),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { listCategories, createCategory, updateCategory };

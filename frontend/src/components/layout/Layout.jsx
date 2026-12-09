@@ -7,8 +7,8 @@ import { useStore } from "@/context/store/StoreContext";
 import {
   getEmployeeTypeLabel,
   getNavItemsForRole,
-} from "@/hooks/auth/sessionHelpers";
-import { setActiveBranchRequiredHandler } from "@/lib/api";
+  isMockApiEnabled,
+} from "@/services/auth/sessionHelpers";
 import { ChatbotWidget } from "@/components/ChatbotWidget";
 import { SidebarNav } from "@/components/layout/SidebarNav";
 import { GuideModal } from "@/components/layout/GuideModal";
@@ -25,7 +25,7 @@ function getInitials(name) {
 }
 
 export function Layout({ children }) {
-  const isMockApi = import.meta.env.VITE_USE_MOCK_API === "true";
+  const isMockApi = isMockApiEnabled();
   const {
     user,
     branches,
@@ -48,12 +48,10 @@ export function Layout({ children }) {
   const activeBranches = branches.filter((b) => b.isActive !== false);
 
   useEffect(() => {
-    setActiveBranchRequiredHandler((err) => {
-      toast.warning(err?.message || "Pilih cabang aktif terlebih dahulu.");
-      branchSelectRef.current?.focus();
-    });
-    return () => setActiveBranchRequiredHandler(null);
-  }, [toast]);
+    const handleFocusBranch = () => branchSelectRef.current?.focus();
+    window.addEventListener("ksu:focus-branch-select", handleFocusBranch);
+    return () => window.removeEventListener("ksu:focus-branch-select", handleFocusBranch);
+  }, []);
 
   useEffect(() => {
     if (!guideOpen && !mobileMenuOpen) return undefined;

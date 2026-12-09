@@ -1,18 +1,20 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { setUnauthorizedHandler } from '@/lib/api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { setActiveBranchRequiredHandler, setUnauthorizedHandler } from "@/lib/api";
+import { useOptionalToast } from "@/context/toast/ToastContext";
 import {
   DEFAULT_BRANCHES,
   isBranchLockedUser,
   isMockApiEnabled,
   matchDefaultBranch,
-} from '@/hooks/auth/sessionHelpers';
+} from "@/services/auth/sessionHelpers";
 import {
+  addBranchAction,
   authenticateUser,
   fetchInitialSession,
   logoutUser,
   resolveActiveBranch,
-} from '@/hooks/auth/authService';
-import { createBranch, editBranch } from '@/hooks/catalog/categoryBranchHooks';
+  updateBranchAction,
+} from "@/services/auth/authService";
 import {
   clearStoredSession,
   loadStoredActiveBranch,
@@ -21,7 +23,7 @@ import {
   loadStoredUser,
   saveStoredBranches,
   saveStoredSession,
-} from '@/context/auth/authStorage';
+} from "@/context/auth/authStorage";
 
 export { DEFAULT_BRANCHES };
 
@@ -32,22 +34,33 @@ export function AuthProvider({ children }) {
   const [branches, setBranches] = useState(loadStoredBranches);
   const [activeBranch, setActiveBranchState] = useState(loadStoredActiveBranch);
   const [isInitializing, setIsInitializing] = useState(
-    () => Boolean(loadStoredToken()) && !isMockApiEnabled()
+    () => Boolean(loadStoredToken()) && !isMockApiEnabled(),
   );
+  const toast = useOptionalToast();
 
   /**
    * Menghapus sesi lokal (token, profil user, cabang aktif) dan me-reset state user.
    * Dipakai saat logout, saat validasi sesi awal gagal, atau saat interceptor API menerima 401.
    */
-  const clearSession = () => {
+  const clearSession = useCallback(() => {
     clearStoredSession();
     setUser(null);
-  };
+  }, []);
 
   useEffect(() => {
-    // Titipkan clearSession ke modul Axios agar respons 401 dari API otomatis me-logout user.
+    // Titipkan handler 401 dan 428 ke modul Axios dari layer Context.
     setUnauthorizedHandler(clearSession);
+    setActiveBranchRequiredHandler((err) => {
+      toast?.warning(err?.message || "Pilih cabang aktif terlebih dahulu.");
+      window.dispatchEvent(new CustomEvent("ksu:focus-branch-select"));
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+      setActiveBranchRequiredHandler(null);
+    };
+  }, [clearSession, toast]);
 
+  useEffect(() => {
     const token = loadStoredToken();
     if (!token || isMockApiEnabled()) {
       return undefined;
@@ -80,7 +93,7 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [clearSession]);
 
   const login = async (credentials) => {
     const result = await authenticateUser(credentials);
@@ -89,7 +102,7 @@ export function AuthProvider({ children }) {
     const resolvedActive = locked
       ? matchDefaultBranch(resolvedBranches, result.user.defaultBranchId)
       : resolvedBranches.find(
-          (b) => b.id === result.user.defaultBranchId && b.isActive !== false
+          (b) => b.id === result.user.defaultBranchId && b.isActive !== false,
         ) ||
         resolvedBranches.find((b) => b.isActive !== false) ||
         result.activeBranch;
@@ -113,7 +126,7 @@ export function AuthProvider({ children }) {
 
   const changeActiveBranch = async (branchId) => {
     if (isBranchLockedUser(user)) {
-      throw new Error('Karyawan hanya dapat mengakses lokasi yang ditugaskan.');
+      throw new Error("Karyawan hanya dapat mengakses lokasi yang ditugaskan.");
     }
     const result = await resolveActiveBranch(branchId, branches);
     const nextBranch = result?.branch || result;
@@ -136,20 +149,43 @@ export function AuthProvider({ children }) {
     saveStoredBranches(nextBranches);
   };
 
-  const addBranch = (payload) => {
-    const { newBranch, nextBranches } = createBranch(branches, payload);
-    persistBranches(nextBranches);
-    return newBranch;
+  const addBranch = async (payload) => {
+    const res = await addBranchAction(branches, payload);
+    if (!res.isMock) {
+      setBranches((prev) => {
+        const next = [...prev, res.branch];
+        saveStoredBranches(next);
+        return next;
+      });
+    } else {
+      persistBranches(res.nextBranches);
+    }
+    return res.branch;
   };
 
-  const updateBranch = (branchId, updates) => {
-    const nextBranches = editBranch(branches, branchId, updates);
-    persistBranches(nextBranches);
-    const updatedTarget = nextBranches.find((b) => b.id === branchId);
-    if (updatedTarget && activeBranch?.id === branchId) {
-      setActiveBranchState(updatedTarget);
-      saveStoredSession({ activeBranch: updatedTarget });
+  const updateBranch = async (branchId, updates) => {
+    const res = await updateBranchAction(branches, branchId, updates);
+    if (!res.isMock) {
+      setBranches((prev) => {
+        const next = prev.map((b) =>
+          b.id === branchId ? { ...b, ...res.updated } : b,
+        );
+        saveStoredBranches(next);
+        return next;
+      });
+      if (activeBranch?.id === branchId) {
+        const nextActive = { ...activeBranch, ...res.updated };
+        setActiveBranchState(nextActive);
+        saveStoredSession({ activeBranch: nextActive });
+      }
+      return res.updated;
     }
+    persistBranches(res.nextBranches);
+    if (res.updated && activeBranch?.id === branchId) {
+      setActiveBranchState(res.updated);
+      saveStoredSession({ activeBranch: res.updated });
+    }
+    return res.updated;
   };
 
   const resetBranches = () => {
@@ -158,22 +194,26 @@ export function AuthProvider({ children }) {
     saveStoredSession({ activeBranch: DEFAULT_BRANCHES[0] });
   };
 
+  const value = useMemo(
+    () => ({
+      user,
+      branches,
+      activeBranch,
+      isAuthenticated: Boolean(user),
+      isInitializing,
+      login,
+      logout,
+      changeActiveBranch,
+      addBranch,
+      updateBranch,
+      resetBranches,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user, branches, activeBranch, isInitializing],
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        branches,
-        activeBranch,
-        isAuthenticated: Boolean(user),
-        isInitializing,
-        login,
-        logout,
-        changeActiveBranch,
-        addBranch,
-        updateBranch,
-        resetBranches,
-      }}
-    >
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );
@@ -182,7 +222,7 @@ export function AuthProvider({ children }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within AuthProvider');
+    throw new Error("useAuth must be used within AuthProvider");
   }
   return context;
 }

@@ -1,4 +1,4 @@
-import { INITIAL_DISCOUNT_RULE } from '@/data/mockData';
+import { DEFAULT_DISCOUNT_RULE } from '@/data/appConfig';
 
 /**
  * Filter active catalog items by category and search query for POS.
@@ -79,7 +79,7 @@ export function updateCartItemQty(cart, items, itemId, branchId, delta) {
  */
 export function getDiscountRatesForCustomer(
   customerType,
-  discountRule = INITIAL_DISCOUNT_RULE
+  discountRule = DEFAULT_DISCOUNT_RULE
 ) {
   if (!customerType || customerType === 'umum' || discountRule?.isActive === false) {
     return { partsPercent: 0, servicePercent: 0 };
@@ -97,7 +97,7 @@ export function getDiscountRatesForCustomer(
 export function calculateCartTotals(
   cartItems,
   customerType,
-  discountRule = INITIAL_DISCOUNT_RULE
+  discountRule = DEFAULT_DISCOUNT_RULE
 ) {
   let subtotal = 0;
   let partsSubtotal = 0;
@@ -128,4 +128,67 @@ export function calculateCartTotals(
     serviceDiscount,
     total: Math.max(0, subtotal - discount),
   };
+}
+
+/**
+ * Reconcile backend discount quote with local cart totals fallback.
+ */
+export function reconcilePosTotals(localTotals, backendQuote) {
+  if (!backendQuote?.totals) {
+    return localTotals;
+  }
+  return {
+    subtotal: Number(backendQuote.totals.grossAmount ?? localTotals.subtotal),
+    discount: Number(backendQuote.totals.totalDiscountAmount ?? localTotals.discount),
+    total: Number(backendQuote.totals.amountDue ?? localTotals.total),
+    partnerFeeAmount: Number(backendQuote.totals.partnerFeeAmount ?? 0),
+  };
+}
+
+/**
+ * Compute paid amount, change, and cash shortfall for POS checkout.
+ */
+export function computePaymentSummary({ paymentMethod, paidAmountInput, total, cartLength }) {
+  const numericPaid = paymentMethod === 'Tunai' ? Number(paidAmountInput || 0) : total;
+  const changeAmount = Math.max(0, Math.round(numericPaid) - total);
+  const isCashShort = paymentMethod === 'Tunai' && cartLength > 0 && numericPaid < total;
+  const shortfallAmount = isCashShort ? total - Math.max(0, Math.round(numericPaid)) : 0;
+  return { numericPaid, changeAmount, isCashShort, shortfallAmount };
+}
+
+export function getCartItemCount(cart = []) {
+  return cart.reduce((sum, item) => sum + item.qty, 0);
+}
+
+/**
+ * Validate POS checkout form before opening confirmation modal.
+ */
+export function validatePosCheckout({ cartLength, paymentMethod, paidAmountInput, total }) {
+  if (cartLength === 0) {
+    return 'Keranjang transaksi masih kosong.';
+  }
+  if (paymentMethod === 'Tunai') {
+    const parsedPaid = Number(paidAmountInput);
+    if (paidAmountInput === '' || !Number.isFinite(parsedPaid) || parsedPaid < total) {
+      return 'Uang bayar tunai tidak boleh kurang dari total tagihan.';
+    }
+  }
+  return null;
+}
+
+/**
+ * Derive stock, out-of-stock flag, and discounted price for a POS catalog card.
+ */
+export function getCatalogItemMeta(item, branchId, activeRates) {
+  const stock = Number(item.stockByBranch?.[branchId] ?? 0);
+  const isService = item.category === 'Jasa' || Boolean(item.isService);
+  const outOfStock = !isService && stock <= 0;
+  const itemDiscountRate =
+    item.category === 'Suku Cadang'
+      ? activeRates.partsPercent
+      : isService
+        ? activeRates.servicePercent
+        : 0;
+  const discountedPrice = item.price * (1 - itemDiscountRate / 100);
+  return { stock, isService, outOfStock, itemDiscountRate, discountedPrice };
 }

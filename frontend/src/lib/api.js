@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { HTTP_STATUS_MESSAGES } from '@/data/appConfig';
+import { loadStoredToken } from '@/context/auth/authStorage';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1';
 
@@ -63,7 +64,7 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('ksu_access_token');
+    const token = loadStoredToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

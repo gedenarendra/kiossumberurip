@@ -8,7 +8,11 @@ import { usePagination } from '@/hooks/ui/usePagination';
 import { useAuth } from '@/context/auth/AuthContext';
 import { useStore } from '@/context/store/StoreContext';
 import { useToast } from '@/context/toast/ToastContext';
-import { isMockApiEnabled } from '@/hooks/auth/sessionHelpers';
+import { isMockApiEnabled } from '@/services/auth/sessionHelpers';
+import {
+  filterSparepartItems,
+  getRestockActionFlags,
+} from '@/services/restock/restockService';
 import { RESTOCK_STATUS_STYLES } from '@/data/appConfig';
 import { cn } from '@/lib/utils';
 
@@ -23,11 +27,12 @@ export function AdminRestockPage() {
     createRestockDraft,
     createRestockFromRecommendations,
     updateRestockStatus,
+    receiveRestockDraft,
     deleteRestockDraft,
   } = useStore();
   const toast = useToast();
 
-  const spareparts = items.filter((i) => i.category !== 'Jasa');
+  const spareparts = filterSparepartItems(items);
 
   const [branchId, setBranchId] = useState(String(branches[0]?.id || 1));
   const [itemId, setItemId] = useState(spareparts[0]?.id || '');
@@ -35,6 +40,7 @@ export function AdminRestockPage() {
   const [supplier, setSupplier] = useState('');
   const [note, setNote] = useState('');
   const [isGeneratingDrafts, setIsGeneratingDrafts] = useState(false);
+  const [receivingId, setReceivingId] = useState(null);
 
   const {
     currentPage,
@@ -77,6 +83,19 @@ export function AdminRestockPage() {
       }
     } catch (err) {
       toast.error(err?.message || 'Gagal memperbarui status draf restock.');
+    }
+  };
+
+  const handleReceive = async (draft) => {
+    setReceivingId(draft.id);
+    try {
+      const received = await receiveRestockDraft(draft.id);
+      const addedQty = received?.receivedQty ?? draft.qty;
+      toast.success(`Stok ${draft.itemName} (+${addedQty}) ditambahkan ke ${draft.branchName}.`);
+    } catch (err) {
+      toast.error(err?.message || 'Gagal menandai draf restock diterima.');
+    } finally {
+      setReceivingId(null);
     }
   };
 
@@ -250,7 +269,9 @@ export function AdminRestockPage() {
               />
             ) : (
               <>
-                {paginatedDrafts.map((draft) => (
+                {paginatedDrafts.map((draft) => {
+                  const actions = getRestockActionFlags(draft.status);
+                  return (
                 <article
                   key={draft.id}
                   className="flex flex-col justify-between gap-4 rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-sm sm:flex-row sm:items-center"
@@ -280,7 +301,7 @@ export function AdminRestockPage() {
                   </div>
 
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {draft.status === 'Draft' && (
+                    {actions.canSubmitMock && (
                       <button
                         type="button"
                         onClick={() => handleAdvanceStatus(draft, 'Diajukan')}
@@ -289,35 +310,52 @@ export function AdminRestockPage() {
                         Ajukan ke Pemasok
                       </button>
                     )}
-                    {draft.status === 'draft' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleAdvanceStatus(draft, 'approved')}
-                          className="min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
-                        >
-                          Setujui
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAdvanceStatus(draft, 'ordered')}
-                          className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
-                        >
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Pesan</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(draft)}
-                          aria-label={`Hapus draf ${draft.itemName}`}
-                          className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Hapus</span>
-                        </button>
-                      </>
+                    {actions.canApprove && (
+                      <button
+                        type="button"
+                        onClick={() => handleAdvanceStatus(draft, 'approved')}
+                        className="min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
+                      >
+                        Setujui
+                      </button>
                     )}
-                    {(draft.status === 'Draft' || draft.status === 'Diajukan') && (
+                    {actions.canOrder && (
+                      <button
+                        type="button"
+                        onClick={() => handleAdvanceStatus(draft, 'ordered')}
+                        className={
+                          actions.canOrderPrimary
+                            ? 'inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800'
+                            : 'min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high'
+                        }
+                      >
+                        {actions.canOrderPrimary && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                        <span>Pesan</span>
+                      </button>
+                    )}
+                    {actions.canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(draft)}
+                        aria-label={`Hapus draf ${draft.itemName}`}
+                        className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Hapus</span>
+                      </button>
+                    )}
+                    {actions.canReceiveApi && (
+                      <button
+                        type="button"
+                        onClick={() => handleReceive(draft)}
+                        disabled={receivingId === draft.id}
+                        className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-40"
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{receivingId === draft.id ? 'Menyimpan...' : 'Tandai Diterima'}</span>
+                      </button>
+                    )}
+                    {actions.canReceiveMock && (
                       <button
                         type="button"
                         onClick={() => handleAdvanceStatus(draft, 'Diterima')}
@@ -329,7 +367,8 @@ export function AdminRestockPage() {
                     )}
                   </div>
                 </article>
-                ))}
+                  );
+                })}
                 <PaginationBar
                   totalItems={restockDrafts.length}
                   itemsPerPage={ITEMS_PER_PAGE}

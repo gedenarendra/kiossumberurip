@@ -1,5 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { normalizeApiError } from '@/lib/api';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { apiClient, normalizeApiError } from '@/lib/api';
+import {
+  adjustInventoryApi,
+  cancelTransactionApi,
+  createBranchApi,
+  createCategoryApi,
+  createProductApi,
+  receiveRestockDraftApi,
+  updateBranchApi,
+  updateCategoryApi,
+  updateDiscountRuleApi,
+  updateProductApi,
+} from '@/services/api/backendServices';
 import {
   fromBackendPaymentMethod,
   mapBackendCatalogItems,
@@ -9,8 +21,8 @@ import {
   mapBackendTransaction,
   toBackendCustomerType,
   toBackendPaymentMethod,
-} from '@/hooks/api/backendMappers';
-import { mapBackendDashboardSummary } from '@/hooks/transaction/dashboardHooks';
+} from '@/services/api/backendMappers';
+import { mapBackendDashboardSummary } from '@/services/transaction/dashboardService';
 
 describe('Backend API Contract Integration & Mappers', () => {
   it('normalizeApiError extracts nested backend error.code, error.message, and error.details', () => {
@@ -205,5 +217,85 @@ describe('Backend API Contract Integration & Mappers', () => {
     expect(trxDetail.totalCost).toBe(36000);
     expect(trxDetail.grossProfit).toBe(11500);
     expect(trxDetail.discountReason).toBe('Pelanggan tetap');
+  });
+
+  describe('Write API Services (Inventory, Cancel, Restock Receive, Master Data)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('calls adjustInventoryApi, cancelTransactionApi, and receiveRestockDraftApi with expected payloads', async () => {
+      const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
+        data: { success: true, data: { stockQty: 15, status: 'received' } },
+      });
+
+      await adjustInventoryApi({ branchId: 'BR01', productId: 'ACC-0001', delta: 2 });
+      expect(postSpy).toHaveBeenCalledWith('/inventory/adjust', {
+        branchId: 'BR01',
+        productId: 'ACC-0001',
+        reason: 'adjustment',
+        delta: 2,
+      });
+
+      await cancelTransactionApi('TRX-BR01-001', 'Salah input');
+      expect(postSpy).toHaveBeenCalledWith('/transactions/TRX-BR01-001/cancel', {
+        reason: 'Salah input',
+      });
+
+      await receiveRestockDraftApi(12, { receivedQty: 5, note: 'Nota #12' });
+      expect(postSpy).toHaveBeenCalledWith('/restock-drafts/12/receive', {
+        receivedQty: 5,
+        note: 'Nota #12',
+      });
+    });
+
+    it('calls Master Data write APIs (discount rules, products, categories with URL encoding, and branches)', async () => {
+      const putSpy = vi.spyOn(apiClient, 'put').mockResolvedValue({
+        data: { success: true, data: { by_customer_type: [] } },
+      });
+      const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
+        data: { success: true, data: { productId: 'ACC-0099', branchId: 'BR04', category_name: 'Oli' } },
+      });
+      const patchSpy = vi.spyOn(apiClient, 'patch').mockResolvedValue({
+        data: { success: true, data: { productId: 'ACC-0001', branchId: 'BR04', category_name: 'Jasa servis' } },
+      });
+
+      await updateDiscountRuleApi({ isActive: true, ratesByType: {} });
+      expect(putSpy).toHaveBeenCalledWith('/discount-rules', {
+        isActive: true,
+        ratesByType: {},
+      });
+
+      await createProductApi(
+        { sku: 'ACC-0099', name: 'Busi Baru', category: 'Aksesoris', price: 25000, minStock: 5 },
+        [{ id: 'BR01' }]
+      );
+      expect(postSpy).toHaveBeenCalledWith('/products', expect.objectContaining({
+        productId: 'ACC-0099',
+        categoryName: 'Aksesoris',
+        sellingPrice: 25000,
+      }));
+
+      await updateProductApi('ACC-0001', { categoryName: 'Aksesoris', price: 30000 });
+      expect(patchSpy).toHaveBeenCalledWith('/products/ACC-0001', {
+        categoryName: 'Aksesoris',
+        sellingPrice: 30000,
+      });
+
+      await createCategoryApi({ name: 'Servis AC', isService: true });
+      expect(postSpy).toHaveBeenCalledWith('/categories', { categoryName: 'Jasa Servis AC' });
+
+      await updateCategoryApi('Jasa servis', { isActive: false });
+      expect(patchSpy).toHaveBeenCalledWith('/categories/Jasa%20servis', { isActive: false });
+
+      await createBranchApi({ name: 'Cabang 4', address: 'Jl. Baru' });
+      expect(postSpy).toHaveBeenCalledWith('/branches', {
+        branchName: 'Cabang 4',
+        address: 'Jl. Baru',
+      });
+
+      await updateBranchApi('BR04', { isActive: false });
+      expect(patchSpy).toHaveBeenCalledWith('/branches/BR04', { isActive: false });
+    });
   });
 });

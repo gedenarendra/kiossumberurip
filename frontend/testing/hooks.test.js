@@ -10,40 +10,40 @@ import {
   DEFAULT_BRANCHES,
   getNavItemsForRole,
   sanitizeStoredUser,
-} from '@/hooks/auth/sessionHelpers';
-import { authenticateUser, resolveActiveBranch } from '@/hooks/auth/authService';
+} from '@/services/auth/sessionHelpers';
+import { authenticateUser, resolveActiveBranch } from '@/services/auth/authService';
 import {
   filterInventorySpareparts,
   getStockRiskStatus,
   setBranchStock,
   stepBranchStock,
-} from '@/hooks/catalog/stockHooks';
-import { createCatalogItem, editCatalogItem } from '@/hooks/catalog/itemHooks';
+} from '@/services/catalog/stockService';
+import { createCatalogItem, editCatalogItem } from '@/services/catalog/itemService';
 import {
   createBranch,
   createCategory,
   editBranch,
   editCategory,
-} from '@/hooks/catalog/categoryBranchHooks';
-import { normalizeDiscountRule } from '@/hooks/catalog/discountHooks';
+} from '@/services/catalog/categoryBranchService';
+import { normalizeDiscountRule } from '@/services/catalog/discountService';
 import {
   addItemToCart,
   calculateCartTotals,
   filterPosItems,
   getDiscountRatesForCustomer,
   updateCartItemQty,
-} from '@/hooks/transaction/cartHooks';
+} from '@/services/transaction/cartService';
 import {
   cancelTransactionById,
   filterTransactions,
   processTransaction,
-} from '@/hooks/transaction/transactionService';
+} from '@/services/transaction/transactionService';
 import {
   computeBranchBreakdown,
   computeDashboardSummary,
-} from '@/hooks/transaction/dashboardHooks';
-import { advanceRestockDraft, buildRestockDraft } from '@/hooks/restock/restockHooks';
-import { generateChatbotReply } from '@/hooks/chatbot/chatbotHooks';
+} from '@/services/transaction/dashboardService';
+import { advanceRestockDraft, buildRestockDraft } from '@/services/restock/restockService';
+import { generateChatbotReply } from '@/services/chatbot/chatbotService';
 
 describe('Hooks: Best Case, Edge Case, Worst Case & Data Validation', () => {
   beforeEach(() => {

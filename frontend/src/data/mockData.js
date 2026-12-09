@@ -1,4 +1,4 @@
-export const PARTNER_DISCOUNT_RATE = 0.1;
+import { DEFAULT_DISCOUNT_RULE } from '@/data/appConfig';
 
 export const DEFAULT_BRANCHES = [
   {
@@ -38,14 +38,7 @@ export const INITIAL_CATEGORIES = [
   { id: 'cat-2', name: 'Jasa', isService: true, isActive: true },
 ];
 
-export const INITIAL_DISCOUNT_RULE = {
-  isActive: true,
-  ratesByType: {
-    rekanan: { partsPercent: 10, servicePercent: 0 },
-    keluarga: { partsPercent: 15, servicePercent: 10 },
-    pemerintahan: { partsPercent: 5, servicePercent: 5 },
-  },
-};
+export const INITIAL_DISCOUNT_RULE = DEFAULT_DISCOUNT_RULE;
 
 export const INITIAL_ITEMS = [
   {

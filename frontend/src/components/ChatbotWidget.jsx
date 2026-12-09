@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, MessageSquare, Send, X } from "lucide-react";
 import { useAuth } from "@/context/auth/AuthContext";
 import { useStore } from "@/context/store/StoreContext";
-import { generateChatbotReply } from "@/hooks/chatbot/chatbotHooks";
+import { generateChatbotReply } from "@/services/chatbot/chatbotService";
 import { CHATBOT_QUICK_PROMPTS } from "@/data/appConfig";
 
 export function ChatbotWidget() {
@@ -26,6 +26,7 @@ export function ChatbotWidget() {
 
   const messagesContainerRef = useRef(null);
   const shouldForceScrollRef = useRef(false);
+  const isScrolledUpRef = useRef(false);
 
   const scrollToBottom = (behavior = "smooth") => {
     const container = messagesContainerRef.current;
@@ -35,6 +36,7 @@ export function ChatbotWidget() {
     } else {
       container.scrollTop = container.scrollHeight;
     }
+    isScrolledUpRef.current = false;
     setIsScrolledUp(false);
     setHasUnread(false);
   };
@@ -45,6 +47,7 @@ export function ChatbotWidget() {
     const distanceFromBottom =
       container.scrollHeight - container.scrollTop - container.clientHeight;
     const nearBottom = distanceFromBottom <= 24;
+    isScrolledUpRef.current = !nearBottom;
     setIsScrolledUp(!nearBottom);
     if (nearBottom) {
       setHasUnread(false);
@@ -55,7 +58,7 @@ export function ChatbotWidget() {
     if (!isOpen) return;
     // Auto-scroll saat user baru mengirim pesan atau sedang berada di bagian bawah chat.
     // Jika user sedang membaca riwayat di atas, tampilkan indikator tanpa memaksa scroll.
-    if (shouldForceScrollRef.current || !isScrolledUp) {
+    if (shouldForceScrollRef.current || !isScrolledUpRef.current) {
       shouldForceScrollRef.current = false;
       scrollToBottom("smooth");
     } else {

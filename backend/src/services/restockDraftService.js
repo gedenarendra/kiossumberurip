@@ -265,11 +265,28 @@ async function updateDraft(draftId, { proposedQty, status }) {
     throw appError(404, 'DRAFT_NOT_FOUND', 'Draf restock tidak ditemukan');
   }
 
-  if (current.status !== 'draft') {
+  if (current.status === 'draft') {
+    // Draf berstatus 'draft' boleh ubah proposedQty maupun status ke draft|approved|ordered|rejected.
+  } else if (current.status === 'approved') {
+    if (proposedQty !== undefined && proposedQty !== current.proposed_qty) {
+      throw appError(
+        409,
+        'DRAFT_NOT_EDITABLE',
+        'Jumlah restock hanya dapat diubah saat status masih draft'
+      );
+    }
+    if (status !== undefined && status !== 'ordered' && status !== 'rejected' && status !== 'approved') {
+      throw appError(
+        409,
+        'DRAFT_NOT_EDITABLE',
+        'Draf berstatus approved hanya dapat diubah ke ordered atau rejected'
+      );
+    }
+  } else {
     throw appError(
       409,
       'DRAFT_NOT_EDITABLE',
-      'Hanya draf berstatus draft yang dapat diubah'
+      'Hanya draf berstatus draft atau approved yang dapat diubah'
     );
   }
 
@@ -290,6 +307,100 @@ async function updateDraft(draftId, { proposedQty, status }) {
   );
 
   return getDraftById(draftId);
+}
+
+/**
+ * Tandai draf restock diterima ('received'): tambah inventory.stock_qty secara atomik & catat stock_movements.
+ */
+async function receiveDraft(draftId, { receivedQty = null, note = null } = {}) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const draftRes = await client.query(
+      `SELECT d.draft_id, d.branch_id, d.product_id, d.proposed_qty, d.status
+       FROM restock_drafts d
+       WHERE d.draft_id = $1
+       FOR UPDATE`,
+      [draftId]
+    );
+
+    if (draftRes.rows.length === 0) {
+      throw appError(404, 'DRAFT_NOT_FOUND', 'Draf restock tidak ditemukan');
+    }
+
+    const draft = draftRes.rows[0];
+    if (draft.status === 'received') {
+      throw appError(
+        409,
+        'DRAFT_ALREADY_RECEIVED',
+        'Draf restock sudah pernah ditandai diterima'
+      );
+    }
+
+    if (draft.status !== 'ordered' && draft.status !== 'approved') {
+      throw appError(
+        409,
+        'DRAFT_NOT_RECEIVABLE',
+        `Draf berstatus ${draft.status} tidak dapat ditandai diterima (harus ordered atau approved)`
+      );
+    }
+
+    const qtyToAdd = Number(receivedQty ?? draft.proposed_qty);
+
+    const invRes = await client.query(
+      `UPDATE inventory
+       SET stock_qty = stock_qty + $3,
+           updated_at = NOW()
+       WHERE branch_id = $1 AND product_id = $2
+       RETURNING stock_qty`,
+      [draft.branch_id, draft.product_id, qtyToAdd]
+    );
+
+    if (invRes.rows.length === 0) {
+      throw appError(
+        404,
+        'INVENTORY_NOT_FOUND',
+        `Inventori ${draft.product_id} di cabang ${draft.branch_id} tidak ditemukan`
+      );
+    }
+
+    const referenceId = note ? String(note).slice(0, 30) : String(draftId);
+    await client.query(
+      `INSERT INTO stock_movements (
+         branch_id,
+         product_id,
+         qty_change,
+         reason,
+         reference_type,
+         reference_id
+       ) VALUES ($1, $2, $3, 'restock', 'restock_draft', $4)`,
+      [draft.branch_id, draft.product_id, qtyToAdd, referenceId]
+    );
+
+    await client.query(
+      `UPDATE restock_drafts
+       SET status = 'received',
+           updated_at = NOW()
+       WHERE draft_id = $1`,
+      [draftId]
+    );
+
+    await client.query('COMMIT');
+
+    const updated = await getDraftById(draftId);
+    return {
+      ...updated,
+      receivedQty: qtyToAdd,
+      stockQty: Number(invRes.rows[0].stock_qty),
+    };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 async function deleteDraft(draftId) {
@@ -316,5 +427,6 @@ module.exports = {
   createDraft,
   createFromRecommendations,
   updateDraft,
+  receiveDraft,
   deleteDraft,
 };

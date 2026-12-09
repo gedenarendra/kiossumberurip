@@ -15,6 +15,8 @@ export function MasterBranchesTab() {
   const [editingId, setEditingId] = useState(null);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
 
   const {
     currentPage,
@@ -28,19 +30,22 @@ export function MasterBranchesTab() {
     setAddress('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setIsSaving(true);
     try {
       if (editingId) {
-        updateBranch(editingId, { name, address });
+        await updateBranch(editingId, { name, address });
         toast.success(`Cabang ${name.trim()} diperbarui.`);
       } else {
-        const created = addBranch({ name, address });
+        const created = await addBranch({ name, address });
         toast.success(`Cabang ${created.name} ditambahkan.`);
       }
       resetForm();
     } catch (err) {
       toast.error(err?.message || 'Gagal menyimpan cabang.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -98,7 +103,8 @@ export function MasterBranchesTab() {
 
         <button
           type="submit"
-          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container"
+          disabled={isSaving}
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container disabled:opacity-50"
         >
           {editingId ? (
             <span>Simpan Perubahan Cabang</span>
@@ -144,14 +150,22 @@ export function MasterBranchesTab() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        updateBranch(branch.id, { isActive: branch.isActive === false });
-                        toast.info(
-                          `${branch.name} ${branch.isActive === false ? 'diaktifkan' : 'dinonaktifkan'}.`
-                        );
+                      disabled={isSaving || togglingId === branch.id}
+                      onClick={async () => {
+                        setTogglingId(branch.id);
+                        try {
+                          await updateBranch(branch.id, { isActive: branch.isActive === false });
+                          toast.info(
+                            `${branch.name} ${branch.isActive === false ? 'diaktifkan' : 'dinonaktifkan'}.`
+                          );
+                        } catch (err) {
+                          toast.error(err?.message || 'Gagal memperbarui status cabang.');
+                        } finally {
+                          setTogglingId(null);
+                        }
                       }}
                       className={cn(
-                        'min-h-8 rounded-full px-2.5 py-1 text-xs font-semibold',
+                        'min-h-8 rounded-full px-2.5 py-1 text-xs font-semibold disabled:opacity-50',
                         branch.isActive !== false
                           ? 'bg-success-container text-on-success-container hover:bg-emerald-100'
                           : 'bg-light-error-container text-light-on-error-container hover:bg-red-100'

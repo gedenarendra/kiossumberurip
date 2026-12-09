@@ -82,8 +82,22 @@ const listTransactionsQuery = Joi.object({
   offset: value.offset,
 }));
 
+const cancelTransactionBody = Joi.object({
+  reason: Joi.string().trim().max(100).allow('', null).optional(),
+  cancelReason: Joi.string().trim().max(100).allow('', null).optional(),
+})
+  .default({ reason: null })
+  .custom((value) => {
+    const raw = value.reason || value.cancelReason || '';
+    const trimmed = String(raw).trim();
+    return {
+      reason: trimmed || null,
+    };
+  });
+
 module.exports = {
   createTransactionSchema,
   transactionIdParamSchema,
   listTransactionsQuery,
+  cancelTransactionBody,
 };

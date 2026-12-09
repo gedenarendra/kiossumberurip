@@ -4,6 +4,8 @@ const Joi = require('joi');
 const { branchIdInput, branchIdOptional } = require('./branchSchema');
 
 const productIdField = Joi.string().trim().max(10);
+const listDraftStatusField = Joi.string()
+  .valid('draft', 'approved', 'rejected', 'ordered', 'received');
 const draftStatusField = Joi.string()
   .valid('draft', 'approved', 'rejected', 'ordered');
 
@@ -13,7 +15,7 @@ const offsetField = Joi.number().integer().min(0).default(0);
 const listRestockDraftsQuery = Joi.object({
   branchId: branchIdOptional,
   branch_id: branchIdOptional,
-  status: draftStatusField.optional(),
+  status: listDraftStatusField.optional(),
   limit: limitField,
   offset: offsetField,
 }).custom((value) => ({
@@ -73,10 +75,26 @@ const draftIdParams = Joi.object({
   draftId: Joi.number().integer().min(1).required(),
 });
 
+const receiveRestockDraftBody = Joi.object({
+  receivedQty: Joi.number().integer().min(1).max(99999).allow(null).optional(),
+  received_qty: Joi.number().integer().min(1).max(99999).allow(null).optional(),
+  note: Joi.string().trim().max(30).allow('', null).optional(),
+})
+  .default({ receivedQty: null, note: null })
+  .custom((value) => {
+    const qty = value.receivedQty ?? value.received_qty ?? null;
+    const rawNote = value.note ? String(value.note).trim() : '';
+    return {
+      receivedQty: qty !== null ? Number(qty) : null,
+      note: rawNote || null,
+    };
+  });
+
 module.exports = {
   listRestockDraftsQuery,
   createRestockDraftBody,
   fromRecommendationsBody,
   updateRestockDraftBody,
   draftIdParams,
+  receiveRestockDraftBody,
 };

@@ -19,6 +19,7 @@ async function getCatalogBootstrap(user, options = {}) {
     productLimit = 100,
     inventoryLimit = 100,
     includeInventory = true,
+    includeInactive = false,
   } = options;
 
   const profile = await authService.getProfile(user.sub);
@@ -38,8 +39,14 @@ async function getCatalogBootstrap(user, options = {}) {
       ? allBranches.filter((b) => b.branchId === effectiveBranchId)
       : allBranches;
 
-  const products = await productService.listProducts({ limit: productLimit });
-  const services = await productService.listServices({ limit: productLimit });
+  const products = await productService.listProducts({
+    limit: productLimit,
+    includeInactive,
+  });
+  const services = await productService.listServices({
+    limit: productLimit,
+    includeInactive,
+  });
 
   let inventory = [];
   if (includeInventory && effectiveBranchId) {

@@ -1,4 +1,4 @@
-import { getStockRiskStatus } from '@/hooks/catalog/stockHooks';
+import { getStockRiskStatus } from '@/services/catalog/stockService';
 
 /**
  * Compute live revenue, transaction count, average ticket, and low-stock alerts (excluding cancelled).

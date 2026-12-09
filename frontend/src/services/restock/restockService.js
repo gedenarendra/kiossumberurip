@@ -1,4 +1,4 @@
-import { DEFAULT_BRANCHES } from '@/hooks/auth/sessionHelpers';
+import { DEFAULT_BRANCHES } from '@/services/auth/sessionHelpers';
 import { isPositiveInteger } from '@/lib/utils';
 
 /**
@@ -70,4 +70,20 @@ export function advanceRestockDraft(items, restockDrafts, draftId, nextStatus) {
   );
 
   return { nextItems, nextDrafts };
+}
+
+export function filterSparepartItems(items = []) {
+  return items.filter((item) => item.category !== 'Jasa' && !item.isService);
+}
+
+export function getRestockActionFlags(status) {
+  return {
+    canSubmitMock: status === 'Draft',
+    canApprove: status === 'draft',
+    canOrder: status === 'draft' || status === 'approved',
+    canOrderPrimary: status === 'draft',
+    canDelete: status === 'draft',
+    canReceiveApi: status === 'approved' || status === 'ordered',
+    canReceiveMock: status === 'Draft' || status === 'Diajukan',
+  };
 }

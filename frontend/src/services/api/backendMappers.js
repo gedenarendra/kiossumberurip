@@ -1,4 +1,4 @@
-import { INITIAL_DISCOUNT_RULE } from '@/data/mockData';
+import { DEFAULT_DISCOUNT_RULE } from '@/data/appConfig';
 
 const PAYMENT_TO_BACKEND = {
   Tunai: 'cash',
@@ -37,7 +37,7 @@ export function mapBackendCategory(raw) {
     id: name,
     name,
     isService,
-    isActive: true,
+    isActive: raw.is_active !== false && raw.isActive !== false,
     minDiscountPct: Number(raw.standard_discount_min_pct || 0),
     maxDiscountPct: Number(raw.standard_discount_max_pct || 0),
   };
@@ -93,7 +93,7 @@ export function mapBackendCatalogItems(
       ...(costPrice !== undefined ? { costPrice } : {}),
       minStock: Number(raw.minimum_stock ?? raw.minimumStock ?? 0),
       maxDiscountPct: Number(raw.discount_percentage ?? 0),
-      isActive: true,
+      isActive: raw.is_active !== false && raw.isActive !== false,
       isService,
       stockByBranch: isService ? {} : stockMap.get(id) || {},
     };
@@ -107,10 +107,10 @@ export function mapBackendCatalogItems(
 
 export function mapBackendDiscountRules(data) {
   if (!data || !Array.isArray(data.by_customer_type)) {
-    return INITIAL_DISCOUNT_RULE;
+    return DEFAULT_DISCOUNT_RULE;
   }
 
-  const ratesByType = { ...INITIAL_DISCOUNT_RULE.ratesByType };
+  const ratesByType = { ...DEFAULT_DISCOUNT_RULE.ratesByType };
   for (const entry of data.by_customer_type) {
     const typeKey = fromBackendCustomerType(entry.customer_type);
     if (typeKey === 'umum') continue;

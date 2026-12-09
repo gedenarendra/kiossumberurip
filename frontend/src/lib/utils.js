@@ -42,3 +42,20 @@ export function getStockRiskBadgeClass(riskStatus) {
       return "bg-emerald-50 text-emerald-700 border-emerald-200";
   }
 }
+
+/**
+ * Format ISO date string or Date into Indonesian medium date + short time.
+ */
+export function formatDateTimeId(value) {
+  return new Date(value).toLocaleString("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+/**
+ * Resolve display label for a customer type ID.
+ */
+export function getCustomerTypeLabel(customerType, customerTypes = []) {
+  return customerTypes.find((c) => c.id === customerType)?.label || "Umum";
+}

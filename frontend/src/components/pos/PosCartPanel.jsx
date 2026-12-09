@@ -1,5 +1,8 @@
 import { Plus, Minus, Trash2, Receipt } from 'lucide-react';
-import { getDiscountRatesForCustomer } from '@/hooks/transaction/cartHooks';
+import {
+  getCartItemCount,
+  getDiscountRatesForCustomer,
+} from '@/services/transaction/cartService';
 import { CUSTOMER_TYPES, PAYMENT_METHODS } from '@/data/appConfig';
 import { cn, formatRupiah } from '@/lib/utils';
 
@@ -11,14 +14,15 @@ export function PosCartPanel({
   discountRule,
   totals,
   activeCustomerConfig,
-  numericPaid,
   changeAmount,
   isCashShort,
+  shortfallAmount = 0,
   onUpdateQty,
   onRemoveFromCart,
   onSubmit,
 }) {
   const { customerId, customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
+  const totalItemCount = getCartItemCount(cart);
 
   return (
     <aside aria-label="Keranjang transaksi" className="lg:col-span-5 xl:col-span-4">
@@ -29,7 +33,7 @@ export function PosCartPanel({
         <div className="flex items-center justify-between border-b border-light-outline-variant pb-3">
           <h2 className="font-headline text-base font-bold text-light-on-surface">Rincian Nota</h2>
           <span className="rounded-full bg-light-surface-container px-2.5 py-0.5 text-xs font-semibold text-light-on-surface tabular-nums">
-            {cart.reduce((sum, c) => sum + c.qty, 0)} item
+            {totalItemCount} item
           </span>
         </div>
 
@@ -90,10 +94,14 @@ export function PosCartPanel({
 
         <div className="mt-4 space-y-3 border-t border-light-outline-variant pt-4">
           <div>
-            <span className="block text-xs font-semibold text-light-on-surface">
+            <span id="pos-customer-type-label" className="block text-xs font-semibold text-light-on-surface">
               Tipe Pelanggan
             </span>
-            <div className="mt-1.5 grid grid-cols-2 overflow-hidden rounded-xl border border-light-outline-variant bg-light-surface-container">
+            <div
+              role="group"
+              aria-labelledby="pos-customer-type-label"
+              className="mt-1.5 grid grid-cols-2 overflow-hidden rounded-xl border border-light-outline-variant bg-light-surface-container"
+            >
               {CUSTOMER_TYPES.map((type, index) => {
                 const typeRates = getDiscountRatesForCustomer(type.id, discountRule);
                 const hasDiscount = typeRates.partsPercent > 0 || typeRates.servicePercent > 0;
@@ -104,6 +112,7 @@ export function PosCartPanel({
                   <button
                     key={type.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => onUpdateCheckout({ customerType: type.id })}
                     className={cn(
                       'min-h-11 px-3 py-2 text-left text-xs font-semibold transition-colors',
@@ -274,7 +283,7 @@ export function PosCartPanel({
               <span>{isCashShort ? 'Kurang Bayar' : 'Kembalian'}</span>
               <span>
                 {isCashShort
-                  ? formatRupiah(totals.total - Math.max(0, Math.round(numericPaid)))
+                  ? formatRupiah(shortfallAmount)
                   : formatRupiah(changeAmount)}
               </span>
             </div>

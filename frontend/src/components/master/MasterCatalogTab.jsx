@@ -1,10 +1,14 @@
-import { useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
-import { PaginationBar } from '@/components/common/PaginationBar';
-import { useStore } from '@/context/store/StoreContext';
-import { useToast } from '@/context/toast/ToastContext';
-import { usePagination } from '@/hooks/ui/usePagination';
-import { cn, formatRupiah } from '@/lib/utils';
+import { useState } from "react";
+import { Pencil, Plus } from "lucide-react";
+import { PaginationBar } from "@/components/common/PaginationBar";
+import { useStore } from "@/context/store/StoreContext";
+import { useToast } from "@/context/toast/ToastContext";
+import { usePagination } from "@/hooks/ui/usePagination";
+import {
+  getDefaultUnitForCategory,
+  isServiceCategory,
+} from "@/services/catalog/itemService";
+import { cn, formatRupiah } from "@/lib/utils";
 
 const ITEMS_PER_PAGE = 7;
 
@@ -12,14 +16,20 @@ export function MasterCatalogTab() {
   const { items, categories, addCatalogItem, updateCatalogItem } = useStore();
   const toast = useToast();
 
-  const [editingId, setEditingId] = useState(null);
-  const [sku, setSku] = useState('');
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState('Suku Cadang');
-  const [unit, setUnit] = useState('Pcs');
-  const [price, setPrice] = useState('');
-  const [minStock, setMinStock] = useState('5');
-  const [initialStock, setInitialStock] = useState('10');
+  const activeCategories = categories.filter((c) => c.isActive);
+
+  const [form, setForm] = useState({
+    editingId: null,
+    sku: "",
+    name: "",
+    category: "Suku Cadang",
+    unit: "Pcs",
+    price: "",
+    minStock: "5",
+    initialStock: "10",
+  });
+  const [isSaving, setIsSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
 
   const {
     currentPage: currentCatalogPage,
@@ -27,59 +37,69 @@ export function MasterCatalogTab() {
     paginatedItems,
   } = usePagination(items, ITEMS_PER_PAGE);
 
-  const activeCategories = categories.filter((c) => c.isActive);
+  const updateField = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
 
   const resetForm = () => {
-    setEditingId(null);
-    setSku('');
-    setName('');
-    setCategory(activeCategories[0]?.name || 'Suku Cadang');
-    setUnit('Pcs');
-    setPrice('');
-    setMinStock('5');
-    setInitialStock('10');
+    setForm({
+      editingId: null,
+      sku: "",
+      name: "",
+      category: activeCategories[0]?.name || "Suku Cadang",
+      unit: "Pcs",
+      price: "",
+      minStock: "5",
+      initialStock: "10",
+    });
   };
 
   const startEdit = (item) => {
-    setEditingId(item.id);
-    setSku(item.sku);
-    setName(item.name);
-    setCategory(item.category);
-    setUnit(item.unit);
-    setPrice(String(item.price));
-    setMinStock(String(item.minStock ?? 0));
+    setForm((prev) => ({
+      ...prev,
+      editingId: item.id,
+      sku: item.sku,
+      name: item.name,
+      category: item.categoryName || item.category,
+      unit: item.unit,
+      price: String(item.price),
+      minStock: String(item.minStock ?? 0),
+    }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setIsSaving(true);
     try {
-      if (editingId) {
-        updateCatalogItem(editingId, {
-          sku,
-          name,
-          category,
-          unit,
-          price,
-          minStock,
+      if (form.editingId) {
+        await updateCatalogItem(form.editingId, {
+          sku: form.sku,
+          name: form.name,
+          category: form.category,
+          unit: form.unit,
+          price: form.price,
+          minStock: form.minStock,
         });
-        toast.success(`Perubahan pada ${name.trim()} disimpan.`);
+        toast.success(`Perubahan pada ${form.name.trim()} disimpan.`);
         resetForm();
         return;
       }
 
-      const created = addCatalogItem({
-        sku,
-        name,
-        category,
-        unit,
-        price,
-        minStock,
-        initialStock,
+      const created = await addCatalogItem({
+        sku: form.sku,
+        name: form.name,
+        category: form.category,
+        unit: form.unit,
+        price: form.price,
+        minStock: form.minStock,
+        initialStock: form.initialStock,
       });
       toast.success(`${created.name} (${created.sku}) ditambahkan ke katalog.`);
       resetForm();
     } catch (err) {
-      toast.error(err?.message || 'Gagal menyimpan item.');
+      toast.error(err?.message || "Gagal menyimpan item.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -91,9 +111,9 @@ export function MasterCatalogTab() {
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-headline text-base font-bold text-light-on-surface">
-            {editingId ? 'Edit Item Katalog' : 'Tambah Item Baru'}
+            {form.editingId ? "Edit Item Katalog" : "Tambah Item Baru"}
           </h2>
-          {editingId && (
+          {form.editingId && (
             <button
               type="button"
               onClick={resetForm}
@@ -105,16 +125,20 @@ export function MasterCatalogTab() {
         </div>
 
         <div>
-          <label htmlFor="master-sku" className="block text-xs font-semibold text-light-on-surface">
+          <label
+            htmlFor="master-sku"
+            className="block text-xs font-semibold text-light-on-surface"
+          >
             Kode SKU
           </label>
           <input
             id="master-sku"
             type="text"
-            value={sku}
-            onChange={(e) => setSku(e.target.value)}
+            value={form.sku}
+            disabled={Boolean(form.editingId)}
+            onChange={(e) => updateField("sku", e.target.value)}
             placeholder="Contoh: OLI-YAM-10"
-            className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm uppercase focus:border-light-primary focus:outline-none"
+            className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm uppercase focus:border-light-primary focus:outline-none disabled:cursor-not-allowed disabled:bg-light-surface-container-low disabled:text-light-outline"
           />
         </div>
 
@@ -128,8 +152,8 @@ export function MasterCatalogTab() {
           <input
             id="master-name"
             type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            value={form.name}
+            onChange={(e) => updateField("name", e.target.value)}
             placeholder="Contoh: Oli Yamalube Matic 0.8L"
             className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm focus:border-light-primary focus:outline-none"
           />
@@ -145,11 +169,14 @@ export function MasterCatalogTab() {
             </label>
             <select
               id="master-category"
-              value={category}
+              value={form.category}
               onChange={(e) => {
                 const nextCat = e.target.value;
-                setCategory(nextCat);
-                setUnit(nextCat === 'Jasa' ? 'Layanan' : 'Pcs');
+                setForm((prev) => ({
+                  ...prev,
+                  category: nextCat,
+                  unit: getDefaultUnitForCategory(nextCat, activeCategories),
+                }));
               }}
               className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm focus:border-light-primary focus:outline-none"
             >
@@ -171,8 +198,8 @@ export function MasterCatalogTab() {
             <input
               id="master-unit"
               type="text"
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
+              value={form.unit}
+              onChange={(e) => updateField("unit", e.target.value)}
               className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm focus:border-light-primary focus:outline-none"
             />
           </div>
@@ -190,15 +217,20 @@ export function MasterCatalogTab() {
             type="number"
             min="0"
             step="100"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            value={form.price}
+            onChange={(e) => updateField("price", e.target.value)}
             placeholder="Contoh: 55000"
             className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm tabular-nums focus:border-light-primary focus:outline-none"
           />
         </div>
 
-        {category !== 'Jasa' && (
-          <div className={cn('grid gap-3', editingId ? 'grid-cols-1' : 'grid-cols-2')}>
+        {!isServiceCategory(form.category, activeCategories) && (
+          <div
+            className={cn(
+              "grid gap-3",
+              form.editingId ? "grid-cols-1" : "grid-cols-2",
+            )}
+          >
             <div>
               <label
                 htmlFor="master-min-stock"
@@ -210,12 +242,12 @@ export function MasterCatalogTab() {
                 id="master-min-stock"
                 type="number"
                 min="0"
-                value={minStock}
-                onChange={(e) => setMinStock(e.target.value)}
+                value={form.minStock}
+                onChange={(e) => updateField("minStock", e.target.value)}
                 className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm tabular-nums focus:border-light-primary focus:outline-none"
               />
             </div>
-            {!editingId && (
+            {!form.editingId && (
               <div>
                 <label
                   htmlFor="master-init-stock"
@@ -227,8 +259,8 @@ export function MasterCatalogTab() {
                   id="master-init-stock"
                   type="number"
                   min="0"
-                  value={initialStock}
-                  onChange={(e) => setInitialStock(e.target.value)}
+                  value={form.initialStock}
+                  onChange={(e) => updateField("initialStock", e.target.value)}
                   className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm tabular-nums focus:border-light-primary focus:outline-none"
                 />
               </div>
@@ -238,9 +270,12 @@ export function MasterCatalogTab() {
 
         <button
           type="submit"
-          className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container"
+          disabled={isSaving}
+          className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container disabled:opacity-50"
         >
-          {editingId ? (
+          {isSaving ? (
+            <span>Menyimpan...</span>
+          ) : form.editingId ? (
             <span>Simpan Perubahan</span>
           ) : (
             <>
@@ -266,13 +301,17 @@ export function MasterCatalogTab() {
               <tr
                 key={item.id}
                 className={cn(
-                  'hover:bg-light-surface-container-low',
-                  editingId === item.id && 'bg-blue-50/40'
+                  "hover:bg-light-surface-container-low",
+                  form.editingId === item.id && "bg-blue-50/40",
                 )}
               >
                 <td className="px-4 py-3">
-                  <p className="font-mono text-[11px] text-light-outline">{item.sku}</p>
-                  <p className="font-semibold text-light-on-surface">{item.name}</p>
+                  <p className="font-mono text-[11px] text-light-outline">
+                    {item.sku}
+                  </p>
+                  <p className="font-semibold text-light-on-surface">
+                    {item.name}
+                  </p>
                 </td>
                 <td className="px-4 py-3 text-xs text-light-on-surface-variant">
                   {item.category} ({item.unit})
@@ -298,18 +337,32 @@ export function MasterCatalogTab() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        updateCatalogItem(item.id, { isActive: !item.isActive });
-                        toast.info(`${item.name} ${!item.isActive ? 'diaktifkan' : 'dinonaktifkan'}.`);
+                      disabled={togglingId === item.id}
+                      onClick={async () => {
+                        setTogglingId(item.id);
+                        try {
+                          await updateCatalogItem(item.id, {
+                            isActive: !item.isActive,
+                          });
+                          toast.info(
+                            `${item.name} ${!item.isActive ? "diaktifkan" : "dinonaktifkan"}.`,
+                          );
+                        } catch (err) {
+                          toast.error(
+                            err?.message || "Gagal memperbarui status item.",
+                          );
+                        } finally {
+                          setTogglingId(null);
+                        }
                       }}
                       className={cn(
-                        'min-h-8 rounded-full px-2.5 py-1 text-xs font-semibold',
+                        "min-h-8 rounded-full px-2.5 py-1 text-xs font-semibold disabled:opacity-50",
                         item.isActive
-                          ? 'bg-success-container text-on-success-container hover:bg-emerald-100'
-                          : 'bg-light-error-container text-light-on-error-container hover:bg-red-100'
+                          ? "bg-success-container text-on-success-container hover:bg-emerald-100"
+                          : "bg-light-error-container text-light-on-error-container hover:bg-red-100",
                       )}
                     >
-                      {item.isActive ? 'Aktif' : 'Nonaktif'}
+                      {item.isActive ? "Aktif" : "Nonaktif"}
                     </button>
                   </div>
                 </td>
