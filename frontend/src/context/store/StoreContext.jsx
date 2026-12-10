@@ -100,6 +100,11 @@ export function StoreProvider({ children }) {
   );
   const [isSyncingBackend, setIsSyncingBackend] = useState(false);
   const dashboardReqIdRef = useRef(0);
+  const branchesRef = useRef(branches);
+
+  useEffect(() => {
+    branchesRef.current = branches;
+  }, [branches]);
   const prevUserKeyRef = useRef(currentUserKey);
   const dashboardAnalyticsRef = useRef(dashboardAnalytics);
   useEffect(() => {
@@ -117,17 +122,18 @@ export function StoreProvider({ children }) {
     }
   }, [currentUserKey, user?.role]);
 
+  const userRole = user?.role;
+
   useEffect(() => {
-    if (isMockApiEnabled() || !user) return undefined;
+    if (isMockApiEnabled() || !currentUserKey || !userRole) return undefined;
 
     let cancelled = false;
     Promise.resolve().then(() => {
       if (!cancelled) setIsSyncingBackend(true);
     });
     fetchStoreInitialData({
-      isAdmin: user.role === "admin",
-      activeBranchId,
-      branches,
+      isAdmin: userRole === "admin",
+      branches: branchesRef.current,
     })
       .then((data) => {
         if (cancelled) return;
@@ -136,7 +142,7 @@ export function StoreProvider({ children }) {
         if (data.discountRule) setDiscountRule(data.discountRule);
         if (Array.isArray(data.customers)) setCustomers(data.customers);
         setTransactions(data.transactions);
-        if (user.role === "admin") {
+        if (userRole === "admin") {
           setRestockDrafts(data.restockDrafts);
         }
       })
@@ -153,7 +159,7 @@ export function StoreProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [currentUserKey, activeBranchId]);
+  }, [currentUserKey, activeBranchId, userRole]);
 
   useEffect(() => {
     if (!Array.isArray(branches) || branches.length === 0) return undefined;

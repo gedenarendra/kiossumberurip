@@ -37,8 +37,8 @@ import {
   HARI_LENGKAP,
   persen,
   ringkas,
-  rp,
 } from '@/services/transaction/analyticsService';
+import { formatRupiah } from '@/lib/utils';
 
 const AMBER = '#d97706';
 const EMERALD = '#059669';
@@ -59,13 +59,13 @@ export function SalesAnalyticsTab({
           accent
           icon={Wallet}
           label="Total Pemasukan Bersih"
-          value={rp(k.omzet)}
-          caption={`Rata-rata ${rp(analytics.avgNota)} per transaksi`}
+          value={formatRupiah(k.omzet)}
+          caption={`Rata-rata ${formatRupiah(analytics.avgNota)} per transaksi`}
         />
         <KpiCard
           icon={TrendingUp}
           label="Laba Kotor (Sebelum Fee)"
-          value={rp(k.laba)}
+          value={formatRupiah(k.laba)}
           caption={`Margin keuntungan bersih sebesar ${persen(k.laba, k.omzet)}`}
         />
         <KpiCard
@@ -113,11 +113,11 @@ export function SalesAnalyticsTab({
               <span>
                 <strong className="font-semibold text-zinc-800">Ringkasan Tren:</strong>{' '}
                 Rata-rata pemasukan mingguan berada di{' '}
-                <strong className="text-zinc-900">{rp(analytics.avgMingguan)}</strong>.
+                <strong className="text-zinc-900">{formatRupiah(analytics.avgMingguan)}</strong>.
                 Performa tertinggi tercatat pada periode{' '}
                 <strong className="text-zinc-900">{analytics.mingguTerbaik.label}</strong>{' '}
                 sebesar{' '}
-                <strong className="text-zinc-900">{rp(analytics.mingguTerbaik.omzet)}</strong>{' '}
+                <strong className="text-zinc-900">{formatRupiah(analytics.mingguTerbaik.omzet)}</strong>{' '}
                 ({Number(analytics.selisihTerbaik) >= 0 ? `+${analytics.selisihTerbaik}%` : `${analytics.selisihTerbaik}%`}{' '}
                 dari rata-rata).
               </span>
@@ -156,7 +156,7 @@ export function SalesAnalyticsTab({
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip content={<CleanTooltip formatter={rp} showMargin />} />
+            <Tooltip content={<CleanTooltip formatter={formatRupiah} showMargin />} />
             <Area
               type="monotone"
               dataKey="omzet"
@@ -220,7 +220,7 @@ export function SalesAnalyticsTab({
                       <Cell key={idx} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip content={<CleanTooltip formatter={rp} />} />
+                  <Tooltip content={<CleanTooltip formatter={formatRupiah} />} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -304,7 +304,7 @@ export function SalesAnalyticsTab({
               <span>
                 <strong className="font-semibold text-zinc-800">Produk Juara:</strong>{' '}
                 {analytics.produk[0].label} menyumbang{' '}
-                <strong className="text-zinc-900">{rp(analytics.produk[0].nilai)}</strong>{' '}
+                <strong className="text-zinc-900">{formatRupiah(analytics.produk[0].nilai)}</strong>{' '}
                 atau{' '}
                 <strong className="text-zinc-900">
                   {persen(analytics.produk[0].nilai, analytics.totalTopProduk)}
@@ -338,7 +338,7 @@ export function SalesAnalyticsTab({
                       </span>
                     </div>
                     <span className="shrink-0 font-semibold tabular-nums text-zinc-900">
-                      {rp(item.nilai)}
+                      {formatRupiah(item.nilai)}
                     </span>
                   </div>
 

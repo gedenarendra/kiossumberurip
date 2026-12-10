@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 /**
  * Reusable client-side pagination state and slicing helper.
@@ -14,11 +14,13 @@ export function usePagination(items, itemsPerPage = 7) {
     ? items.slice(startIndex, startIndex + itemsPerPage)
     : [];
 
+  const resetPage = useCallback(() => setPage(1), []);
+
   return {
     currentPage,
     totalPages,
     setPage,
-    resetPage: () => setPage(1),
+    resetPage,
     paginatedItems,
   };
 }

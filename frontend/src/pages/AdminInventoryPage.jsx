@@ -40,7 +40,7 @@ export function AdminInventoryPage() {
 
   useEffect(() => {
     resetPage();
-  }, [activeBranch?.id]);
+  }, [activeBranch?.id, resetPage]);
 
   const riskCounts = computeStockRiskCounts(items, visibleBranches);
 

@@ -1,7 +1,7 @@
 /**
  * Escape a single CSV cell and neutralize spreadsheet formula injection.
  */
-export function escapeCsvCell(value) {
+function escapeCsvCell(value) {
   const raw = String(value ?? '');
   const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replaceAll('"', '""')}"`;

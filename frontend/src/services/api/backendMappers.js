@@ -25,7 +25,7 @@ export function toBackendCustomerType(type) {
   return type || 'umum';
 }
 
-export function fromBackendCustomerType(type) {
+function fromBackendCustomerType(type) {
   if (type === 'pemerintah') return 'pemerintahan';
   return type || 'umum';
 }

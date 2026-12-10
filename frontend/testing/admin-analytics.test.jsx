@@ -101,7 +101,7 @@ describe("Feature: Admin Analytics Page (/admin/analytics)", () => {
     ).not.toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText("Rp 1.500.000")).toBeInTheDocument();
+      expect(screen.getByText("Rp1.500.000")).toBeInTheDocument();
     });
 
     expect(getSpy).toHaveBeenCalledWith(

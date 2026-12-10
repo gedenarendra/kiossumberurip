@@ -9,6 +9,11 @@ const FOCUSABLE_SELECTOR =
 export function useModalFocus(isOpen, onClose) {
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -27,7 +32,7 @@ export function useModalFocus(isOpen, onClose) {
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current?.();
         return;
       }
       if (e.key !== 'Tab' || !dialogRef.current) return;
@@ -56,7 +61,7 @@ export function useModalFocus(isOpen, onClose) {
         previousFocusRef.current.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   return dialogRef;
 }

@@ -1,7 +1,7 @@
 /**
  * Validate and normalize catalog item fields for both create and update flows.
  */
-export function normalizeCatalogInput(
+function normalizeCatalogInput(
   items,
   { sku, name, category, unit, price, minStock },
   excludeId = null

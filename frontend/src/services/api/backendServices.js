@@ -10,24 +10,6 @@ import {
   toBackendPaymentMethod,
 } from "@/services/api/backendMappers";
 
-export async function fetchHealthApi() {
-  const res = await apiClient.get("/health");
-  return res.data?.data || null;
-}
-
-export async function fetchCustomersApi({
-  search,
-  customerType,
-  limit = 100,
-  offset = 0,
-} = {}) {
-  const params = { limit, offset };
-  if (search) params.search = search;
-  if (customerType) params.customerType = toBackendCustomerType(customerType);
-  const res = await apiClient.get("/customers", { params });
-  return (res.data?.data || []).map(mapBackendCustomer);
-}
-
 export async function fetchProductsApi({
   category,
   search,
@@ -42,16 +24,8 @@ export async function fetchProductsApi({
   return res.data?.data || [];
 }
 
-export async function fetchProductCostsApi({ limit = 500, offset = 0 } = {}) {
-  const res = await apiClient.get("/products/costs", {
-    params: { limit, offset },
-  });
-  return res.data?.data || [];
-}
-
 export async function fetchStoreInitialData({
   isAdmin,
-  activeBranchId,
   branches,
 }) {
   const requests = [

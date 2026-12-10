@@ -1,6 +1,6 @@
-export const DONUT_COLORS = ['#18181b', '#d97706', '#059669', '#52525b', '#a1a1aa', '#e4e4e7'];
+const DONUT_COLORS = ['#18181b', '#d97706', '#059669', '#52525b', '#a1a1aa', '#e4e4e7'];
 
-export const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 export const HARI_LENGKAP = {
   Sen: 'Senin',
   Sel: 'Selasa',
@@ -11,11 +11,10 @@ export const HARI_LENGKAP = {
   Min: 'Minggu',
 };
 
-export const rp = (n) => `Rp ${Math.round(n || 0).toLocaleString('id-ID')}`;
 export const ringkas = (n) => new Intl.NumberFormat('id-ID', { notation: 'compact' }).format(n || 0);
 export const persen = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : '0%');
 
-export function formatLocalDate(date) {
+function formatLocalDate(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');

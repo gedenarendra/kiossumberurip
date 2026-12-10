@@ -1,6 +1,6 @@
 import { DEFAULT_BRANCHES, isMockApiEnabled, sanitizeStoredUser } from "@/services/auth/sessionHelpers";
 
-export const AUTH_STORAGE_KEYS = {
+const AUTH_STORAGE_KEYS = {
   token: "ksu_access_token",
   user: "ksu_user",
   activeBranch: "ksu_active_branch",
