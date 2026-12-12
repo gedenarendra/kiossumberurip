@@ -7,6 +7,7 @@ const morgan = require('morgan');
 
 const env = require('./config/env');
 const routes = require('./routes');
+const internalAiRoutes = require('./routes/internalAi.routes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 
@@ -42,6 +43,9 @@ app.use(
 
 // Semua route menggunakan prefix /api/v1.
 app.use('/api/v1', routes);
+
+// Internal Data API untuk AI Service (AE -> FS).
+app.use('/internal/ai', internalAiRoutes);
 
 // Middleware 404 dan error handler harus berada di bagian akhir.
 app.use(notFound);

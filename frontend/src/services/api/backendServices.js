@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api";
+import { apiClient } from '@/lib/api';
 import {
   mapBackendCatalogItems,
   mapBackendCategory,
@@ -8,28 +8,19 @@ import {
   mapBackendTransaction,
   toBackendCustomerType,
   toBackendPaymentMethod,
-} from "@/services/api/backendMappers";
+} from '@/services/api/backendMappers';
 
-export async function fetchProductsApi({
-  category,
-  search,
-  limit = 500,
-  offset = 0,
-  signal,
-} = {}) {
+export async function fetchProductsApi({ category, search, limit = 500, offset = 0, signal } = {}) {
   const params = { limit, offset };
-  if (category && category !== "Semua") params.category = category;
+  if (category && category !== 'Semua') params.category = category;
   if (search) params.search = search;
-  const res = await apiClient.get("/products", { params, ...(signal ? { signal } : {}) });
+  const res = await apiClient.get('/products', { params, ...(signal ? { signal } : {}) });
   return res.data?.data || [];
 }
 
-export async function fetchStoreInitialData({
-  isAdmin,
-  branches,
-}) {
+export async function fetchStoreInitialData({ isAdmin, branches }) {
   const requests = [
-    apiClient.get("/catalog/bootstrap", {
+    apiClient.get('/catalog/bootstrap', {
       params: {
         productLimit: 500,
         inventoryLimit: 500,
@@ -37,18 +28,17 @@ export async function fetchStoreInitialData({
         ...(isAdmin ? { includeInactive: true } : {}),
       },
     }),
-    apiClient.get("/discount-rules"),
-    apiClient.get("/transactions", { params: { limit: 100 } }),
-    apiClient.get("/customers", { params: { limit: 200 } }),
+    apiClient.get('/discount-rules'),
+    apiClient.get('/transactions', { params: { limit: 100 } }),
+    apiClient.get('/customers', { params: { limit: 200 } }),
   ];
 
   if (isAdmin) {
-    requests.push(apiClient.get("/restock-drafts", { params: { limit: 200 } }));
-    requests.push(apiClient.get("/products/costs", { params: { limit: 500 } }));
+    requests.push(apiClient.get('/restock-drafts', { params: { limit: 200 } }));
+    requests.push(apiClient.get('/products/costs', { params: { limit: 500 } }));
   }
 
-  const [bootRes, discRes, trxRes, custRes, restockRes, costRes] =
-    await Promise.all(requests);
+  const [bootRes, discRes, trxRes, custRes, restockRes, costRes] = await Promise.all(requests);
 
   const boot = bootRes.data?.data || {};
   const categories = (boot.categories?.master || []).map(mapBackendCategory);
@@ -56,17 +46,13 @@ export async function fetchStoreInitialData({
     boot.products || [],
     boot.services || [],
     boot.inventory || [],
-    costRes?.data?.data || [],
+    costRes?.data?.data || []
   );
   const discountRule = mapBackendDiscountRules(discRes.data?.data);
-  const transactions = (trxRes.data?.data || []).map((t) =>
-    mapBackendTransaction(t, branches),
-  );
+  const transactions = (trxRes.data?.data || []).map((t) => mapBackendTransaction(t, branches));
   const customers = (custRes.data?.data || []).map(mapBackendCustomer);
   const restockDrafts = restockRes
-    ? (restockRes.data?.data || []).map((d) =>
-        mapBackendRestockDraft(d, branches),
-      )
+    ? (restockRes.data?.data || []).map((d) => mapBackendRestockDraft(d, branches))
     : [];
 
   return {
@@ -80,7 +66,7 @@ export async function fetchStoreInitialData({
 }
 
 export async function fetchBranchInventoryApi(branchId) {
-  const res = await apiClient.get("/inventory", {
+  const res = await apiClient.get('/inventory', {
     params: { limit: 500, ...(branchId ? { branchId } : {}) },
   });
   return res.data?.data || [];
@@ -91,7 +77,7 @@ export async function adjustInventoryApi({
   productId,
   delta,
   stockQty,
-  reason = "adjustment",
+  reason = 'adjustment',
   note,
 }) {
   const body = {
@@ -103,23 +89,17 @@ export async function adjustInventoryApi({
   if (stockQty !== undefined) body.stockQty = Number(stockQty);
   if (note) body.note = String(note);
 
-  const res = await apiClient.post("/inventory/adjust", body);
+  const res = await apiClient.post('/inventory/adjust', body);
   return res.data?.data || null;
 }
 
-export async function calculateDiscountsApi({
-  customerType,
-  customerId,
-  items,
-  signal,
-}) {
+export async function calculateDiscountsApi({ customerType, customerId, items, signal }) {
   const body = {
     customerType: toBackendCustomerType(customerType),
     items: (items || []).map((entry) => ({
       productId: String(entry.itemId),
       quantity: Number(entry.qty),
-      ...(entry.requestedDiscountPct !== undefined &&
-      entry.requestedDiscountPct !== ""
+      ...(entry.requestedDiscountPct !== undefined && entry.requestedDiscountPct !== ''
         ? { requestedDiscountPct: Number(entry.requestedDiscountPct) }
         : {}),
     })),
@@ -128,7 +108,7 @@ export async function calculateDiscountsApi({
     body.customerId = customerId;
   }
 
-  const res = await apiClient.post("/discounts/calculate", body, signal ? { signal } : undefined);
+  const res = await apiClient.post('/discounts/calculate', body, signal ? { signal } : undefined);
   return res.data?.data || null;
 }
 
@@ -139,8 +119,7 @@ export async function createTransactionApi(payload, branches) {
     items: (payload.cartItems || []).map((entry) => ({
       productId: String(entry.itemId),
       quantity: Number(entry.qty),
-      ...(entry.requestedDiscountPct !== undefined &&
-      entry.requestedDiscountPct !== ""
+      ...(entry.requestedDiscountPct !== undefined && entry.requestedDiscountPct !== ''
         ? { requestedDiscountPct: Number(entry.requestedDiscountPct) }
         : {}),
     })),
@@ -154,39 +133,31 @@ export async function createTransactionApi(payload, branches) {
     body.discountReason = String(payload.discountReason).trim();
   }
 
-  const res = await apiClient.post("/transactions", body);
+  const res = await apiClient.post('/transactions', body);
   return mapBackendTransaction(res.data?.data || {}, branches);
 }
 
 export async function fetchTransactionDetailApi(transactionId, branches) {
-  const res = await apiClient.get(
-    `/transactions/${encodeURIComponent(transactionId)}`,
-  );
+  const res = await apiClient.get(`/transactions/${encodeURIComponent(transactionId)}`);
   return mapBackendTransaction(res.data?.data || {}, branches);
 }
 
 export async function cancelTransactionApi(transactionId, reason) {
-  const body =
-    reason && String(reason).trim() ? { reason: String(reason).trim() } : {};
+  const body = reason && String(reason).trim() ? { reason: String(reason).trim() } : {};
   const res = await apiClient.post(
     `/transactions/${encodeURIComponent(transactionId)}/cancel`,
-    body,
+    body
   );
   return res.data?.data || null;
 }
 
 export async function fetchTransactionReceiptApi(transactionId, branches) {
-  const res = await apiClient.get(
-    `/transactions/${encodeURIComponent(transactionId)}/receipt`,
-  );
+  const res = await apiClient.get(`/transactions/${encodeURIComponent(transactionId)}/receipt`);
   return mapBackendTransaction(res.data?.data || {}, branches);
 }
 
-export async function createRestockDraftApi(
-  { branchId, itemId, qty },
-  branches,
-) {
-  const res = await apiClient.post("/restock-drafts", {
+export async function createRestockDraftApi({ branchId, itemId, qty }, branches) {
+  const res = await apiClient.post('/restock-drafts', {
     branchId: String(branchId),
     productId: String(itemId),
     proposedQty: Number(qty),
@@ -195,36 +166,27 @@ export async function createRestockDraftApi(
 }
 
 export async function createRestockFromRecommendationsApi(
-  { branchId, statusRestock = ["Habis"], skipExisting = true },
-  branches,
+  { branchId, statusRestock = ['Habis'], skipExisting = true },
+  branches
 ) {
-  const res = await apiClient.post("/restock-drafts/from-recommendations", {
+  const res = await apiClient.post('/restock-drafts/from-recommendations', {
     ...(branchId ? { branchId: String(branchId) } : {}),
     statusRestock,
     skipExisting,
   });
   const payload = res.data?.data || {};
   return {
-    created: (payload.created || []).map((d) =>
-      mapBackendRestockDraft(d, branches),
-    ),
+    created: (payload.created || []).map((d) => mapBackendRestockDraft(d, branches)),
     skippedCount: payload.skipped?.length || 0,
   };
 }
 
 export async function updateRestockDraftApi(draftId, updates, branches) {
-  const res = await apiClient.patch(
-    `/restock-drafts/${encodeURIComponent(draftId)}`,
-    updates,
-  );
+  const res = await apiClient.patch(`/restock-drafts/${encodeURIComponent(draftId)}`, updates);
   return mapBackendRestockDraft(res.data?.data || {}, branches);
 }
 
-export async function receiveRestockDraftApi(
-  draftId,
-  { receivedQty, note } = {},
-  branches,
-) {
+export async function receiveRestockDraftApi(draftId, { receivedQty, note } = {}, branches) {
   const body = {};
   if (receivedQty !== undefined && receivedQty !== null) {
     body.receivedQty = Number(receivedQty);
@@ -232,44 +194,36 @@ export async function receiveRestockDraftApi(
   if (note && String(note).trim()) {
     body.note = String(note).trim();
   }
-  const res = await apiClient.post(
-    `/restock-drafts/${encodeURIComponent(draftId)}/receive`,
-    body,
-  );
+  const res = await apiClient.post(`/restock-drafts/${encodeURIComponent(draftId)}/receive`, body);
   const payload = res.data?.data || {};
   return {
     ...mapBackendRestockDraft(payload, branches),
     receivedQty: Number(payload.receivedQty ?? payload.proposedQty ?? 0),
-    stockQty:
-      payload.stockQty !== undefined ? Number(payload.stockQty) : undefined,
+    stockQty: payload.stockQty !== undefined ? Number(payload.stockQty) : undefined,
   };
 }
 
 export async function deleteRestockDraftApi(draftId) {
-  const res = await apiClient.delete(
-    `/restock-drafts/${encodeURIComponent(draftId)}`,
-  );
+  const res = await apiClient.delete(`/restock-drafts/${encodeURIComponent(draftId)}`);
   return res.data?.data;
 }
 
 export async function updateDiscountRuleApi({ isActive, ratesByType }) {
-  const res = await apiClient.put("/discount-rules", { isActive, ratesByType });
+  const res = await apiClient.put('/discount-rules', { isActive, ratesByType });
   return mapBackendDiscountRules(res.data?.data);
 }
 
 export async function createProductApi(payload, branches = []) {
-  const res = await apiClient.post("/products", {
-    productId: String(payload.sku || payload.productId || "")
+  const res = await apiClient.post('/products', {
+    productId: String(payload.sku || payload.productId || '')
       .trim()
       .toUpperCase(),
-    productName: String(payload.name || payload.productName || "").trim(),
+    productName: String(payload.name || payload.productName || '').trim(),
     categoryName: payload.categoryName || payload.category,
     sellingPrice: Number(payload.price ?? payload.sellingPrice ?? 0),
     minimumStock: Number(payload.minStock ?? payload.minimumStock ?? 0),
     initialStock: Number(payload.initialStock ?? 0),
-    ...(payload.costPrice !== undefined
-      ? { costPrice: Number(payload.costPrice) }
-      : {}),
+    ...(payload.costPrice !== undefined ? { costPrice: Number(payload.costPrice) } : {}),
   });
   const created = res.data?.data || {};
   const isService = Boolean(created.isService || created.is_service);
@@ -283,10 +237,10 @@ export async function createProductApi(payload, branches = []) {
   return {
     id: created.productId || created.product_id,
     sku: created.productId || created.product_id,
-    name: created.productName || created.product_name || "",
-    category: isService ? "Jasa" : "Suku Cadang",
-    categoryName: created.categoryName || created.category_name || "",
-    unit: isService ? "Layanan" : "Pcs",
+    name: created.productName || created.product_name || '',
+    category: isService ? 'Jasa' : 'Suku Cadang',
+    categoryName: created.categoryName || created.category_name || '',
+    unit: isService ? 'Layanan' : 'Pcs',
     price: Number(created.sellingPrice ?? created.selling_price ?? 0),
     minStock: Number(created.minimumStock ?? created.minimum_stock ?? 0),
     maxDiscountPct: Number(created.discount_percentage ?? 0),
@@ -298,31 +252,25 @@ export async function createProductApi(payload, branches = []) {
 
 export async function updateProductApi(productId, updates) {
   const body = {};
-  if (updates.name !== undefined)
-    body.productName = String(updates.name).trim();
+  if (updates.name !== undefined) body.productName = String(updates.name).trim();
   if (updates.categoryName !== undefined || updates.category !== undefined) {
     body.categoryName = updates.categoryName || updates.category;
   }
   if (updates.price !== undefined) body.sellingPrice = Number(updates.price);
-  if (updates.minStock !== undefined)
-    body.minimumStock = Number(updates.minStock);
+  if (updates.minStock !== undefined) body.minimumStock = Number(updates.minStock);
   if (updates.isActive !== undefined) body.isActive = Boolean(updates.isActive);
-  if (updates.costPrice !== undefined)
-    body.costPrice = Number(updates.costPrice);
+  if (updates.costPrice !== undefined) body.costPrice = Number(updates.costPrice);
 
-  const res = await apiClient.patch(
-    `/products/${encodeURIComponent(productId)}`,
-    body,
-  );
+  const res = await apiClient.patch(`/products/${encodeURIComponent(productId)}`, body);
   const updated = res.data?.data || {};
   const isService = Boolean(updated.isService || updated.is_service);
   return {
     id: updated.productId || updated.product_id || productId,
     sku: updated.productId || updated.product_id || productId,
-    name: updated.productName || updated.product_name || "",
-    category: isService ? "Jasa" : "Suku Cadang",
-    categoryName: updated.categoryName || updated.category_name || "",
-    unit: isService ? "Layanan" : "Pcs",
+    name: updated.productName || updated.product_name || '',
+    category: isService ? 'Jasa' : 'Suku Cadang',
+    categoryName: updated.categoryName || updated.category_name || '',
+    unit: isService ? 'Layanan' : 'Pcs',
     price: Number(updated.sellingPrice ?? updated.selling_price ?? 0),
     minStock: Number(updated.minimumStock ?? updated.minimum_stock ?? 0),
     isActive: updated.isActive !== false && updated.is_active !== false,
@@ -337,9 +285,9 @@ export async function createCategoryApi({
   standardDiscountMaxPct,
 }) {
   const categoryName =
-    isService && !String(name).toLowerCase().includes("jasa")
+    isService && !String(name).toLowerCase().includes('jasa')
       ? `Jasa ${String(name).trim()}`
-      : String(name || "").trim();
+      : String(name || '').trim();
   const body = { categoryName };
   if (standardDiscountMinPct !== undefined) {
     body.standardDiscountMinPct = Number(standardDiscountMinPct);
@@ -347,22 +295,19 @@ export async function createCategoryApi({
   if (standardDiscountMaxPct !== undefined) {
     body.standardDiscountMaxPct = Number(standardDiscountMaxPct);
   }
-  const res = await apiClient.post("/categories", body);
+  const res = await apiClient.post('/categories', body);
   return mapBackendCategory(res.data?.data || { category_name: categoryName });
 }
 
 export async function updateCategoryApi(categoryName, updates) {
-  const res = await apiClient.patch(
-    `/categories/${encodeURIComponent(categoryName)}`,
-    updates,
-  );
+  const res = await apiClient.patch(`/categories/${encodeURIComponent(categoryName)}`, updates);
   return mapBackendCategory(res.data?.data || { category_name: categoryName });
 }
 
 export async function createBranchApi({ name, address, phone }) {
-  const res = await apiClient.post("/branches", {
-    branchName: String(name || "").trim(),
-    address: String(address || "").trim(),
+  const res = await apiClient.post('/branches', {
+    branchName: String(name || '').trim(),
+    address: String(address || '').trim(),
     ...(phone ? { phone: String(phone).trim() } : {}),
   });
   const b = res.data?.data || {};
@@ -370,9 +315,9 @@ export async function createBranchApi({ name, address, phone }) {
     id: b.branchId || b.branch_id,
     branchId: b.branchId || b.branch_id,
     branchNumericId: b.branchNumericId ?? null,
-    name: b.branchName || b.branch_name || "",
-    address: b.address || "",
-    phone: b.phone || "",
+    name: b.branchName || b.branch_name || '',
+    address: b.address || '',
+    phone: b.phone || '',
     isActive: b.isActive !== false && b.is_active !== false,
   };
 }
@@ -380,29 +325,25 @@ export async function createBranchApi({ name, address, phone }) {
 export async function updateBranchApi(branchId, updates) {
   const body = {};
   if (updates.name !== undefined) body.branchName = String(updates.name).trim();
-  if (updates.address !== undefined)
-    body.address = String(updates.address).trim();
+  if (updates.address !== undefined) body.address = String(updates.address).trim();
   if (updates.phone !== undefined) body.phone = updates.phone;
   if (updates.isActive !== undefined) body.isActive = Boolean(updates.isActive);
 
-  const res = await apiClient.patch(
-    `/branches/${encodeURIComponent(branchId)}`,
-    body,
-  );
+  const res = await apiClient.patch(`/branches/${encodeURIComponent(branchId)}`, body);
   const b = res.data?.data || {};
   return {
     id: b.branchId || b.branch_id || branchId,
     branchId: b.branchId || b.branch_id || branchId,
     branchNumericId: b.branchNumericId ?? null,
-    name: b.branchName || b.branch_name || "",
-    address: b.address || "",
-    phone: b.phone || "",
+    name: b.branchName || b.branch_name || '',
+    address: b.address || '',
+    phone: b.phone || '',
     isActive: b.isActive !== false && b.is_active !== false,
   };
 }
 
 export async function fetchDashboardSummaryApi() {
-  const res = await apiClient.get("/dashboard/summary");
+  const res = await apiClient.get('/dashboard/summary');
   return {
     summary: res.data?.data || null,
     meta: res.data?.meta || null,
@@ -410,8 +351,8 @@ export async function fetchDashboardSummaryApi() {
 }
 
 export async function fetchRestockRecommendationsApi(branchId) {
-  const res = await apiClient.get("/dashboard/restock-recommendations", {
-    params: branchId && branchId !== "all" ? { branchId } : undefined,
+  const res = await apiClient.get('/dashboard/restock-recommendations', {
+    params: branchId && branchId !== 'all' ? { branchId } : undefined,
   });
   return {
     rows: res.data?.data || [],
@@ -420,7 +361,7 @@ export async function fetchRestockRecommendationsApi(branchId) {
 }
 
 export async function fetchDemandForecastApi() {
-  const res = await apiClient.get("/dashboard/demand-forecast");
+  const res = await apiClient.get('/dashboard/demand-forecast');
   return {
     rows: res.data?.data || [],
     meta: res.data?.meta || null,
@@ -428,6 +369,48 @@ export async function fetchDemandForecastApi() {
 }
 
 export async function fetchDashboardAnalyticsApi(params, signal) {
-  const res = await apiClient.get("/dashboard/analytics", { params, ...(signal ? { signal } : {}) });
+  const res = await apiClient.get('/dashboard/analytics', {
+    params,
+    ...(signal ? { signal } : {}),
+  });
   return res.data?.data || null;
+}
+
+export async function createConversationApi(title) {
+  const res = await apiClient.post('/conversations', title ? { title: String(title).trim() } : {});
+  return res.data?.data || null;
+}
+
+export async function listConversationsApi({ page = 1, limit = 10 } = {}) {
+  const res = await apiClient.get('/conversations', { params: { page, limit } });
+  return {
+    conversations: res.data?.data || [],
+    pagination: res.data?.meta?.pagination || { page, limit, total: 0 },
+  };
+}
+
+export async function fetchConversationMessagesApi(conversationId, { limit = 50 } = {}) {
+  const res = await apiClient.get(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
+    params: { limit },
+  });
+  return res.data?.data?.messages || [];
+}
+
+export async function sendConversationMessageApi(
+  conversationId,
+  { message, customerType = 'umum', idempotencyKey }
+) {
+  const res = await apiClient.post(
+    `/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { message, customerType },
+    {
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    }
+  );
+  return res.data?.data || null;
+}
+
+export async function deleteConversationApi(conversationId) {
+  const res = await apiClient.delete(`/conversations/${encodeURIComponent(conversationId)}`);
+  return res.data?.data || { conversationId, deleted: true };
 }

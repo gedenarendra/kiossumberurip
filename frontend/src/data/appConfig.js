@@ -83,7 +83,6 @@ export const CHATBOT_QUICK_PROMPTS = [
   { label: 'Cek stok kritis', roles: ['cashier', 'admin'] },
   { label: 'Harga oli', roles: ['cashier', 'admin'] },
   { label: 'Aturan diskon rekanan', roles: ['cashier', 'admin'] },
-  { label: 'Ringkasan omzet', roles: ['admin'] },
 ];
 
 export const HTTP_STATUS_MESSAGES = {
@@ -95,6 +94,7 @@ export const HTTP_STATUS_MESSAGES = {
   422: 'Data tidak dapat diproses oleh server.',
   500: 'Terjadi kesalahan pada server. Silakan coba lagi.',
   502: 'Layanan AI sedang tidak tersedia. Silakan coba beberapa saat lagi.',
+  504: 'Layanan AI sedang sibuk atau melewati batas waktu. Silakan coba lagi.',
 };
 
 export const DEFAULT_DISCOUNT_RULE = {

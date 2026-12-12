@@ -26,6 +26,15 @@ const env = {
 
   /** Opsional: path ke for_fullstack untuk npm run handoff:sync */
   HANDOFF_FOR_FULLSTACK: process.env.HANDOFF_FOR_FULLSTACK || null,
+
+  /** Integrasi AI Service (FastAPI GenAI) & Internal AI API. */
+  AI_SERVICE_URL: (process.env.AI_SERVICE_URL || '').replace(/\/+$/, ''),
+  AI_SERVICE_API_KEY: process.env.AI_SERVICE_API_KEY || '',
+  AI_SERVICE_TIMEOUT_MS: Math.max(
+    1000,
+    parseInt(process.env.AI_SERVICE_TIMEOUT_MS || '15000', 10) || 15000
+  ),
+  FS_INTERNAL_API_KEY: process.env.FS_INTERNAL_API_KEY || '',
 };
 
 if (!env.DATABASE_URL) {
