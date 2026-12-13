@@ -19,6 +19,7 @@ const catalogRoutes = require('./catalog.routes');
 const transactionsRoutes = require('./transactions.routes');
 const restockDraftsRoutes = require('./restock-drafts.routes');
 const conversationsRoutes = require('./conversations.routes');
+const internalAiRoutes = require('./internalAi.routes');
 const {
   requireAuth,
   requireRole,
@@ -65,6 +66,7 @@ router.use('/catalog', catalogRoutes);
 router.use('/transactions', transactionsRoutes);
 router.use('/restock-drafts', restockDraftsRoutes);
 router.use('/conversations', conversationsRoutes);
+router.use('/internal/ai', internalAiRoutes);
 
 // Alias path sesuai kontrak DS (selain /dashboard/...).
 router.get(

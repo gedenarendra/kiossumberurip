@@ -6,7 +6,7 @@ Dokumen ini merangkum seluruh endpoint internal pada Fullstack Backend (`FS`) ya
 
 ## 1. Base URL & Autentikasi
 
-- **Base Prefix:** `/internal/ai` (terpasang di `app.js` pada `/internal/ai`, **bukan** `/api/v1`)
+- **Base Prefix:** `/api/v1/internal/ai` (terpasang di `routes/index.js` di bawah prefix `/api/v1`)
 - **Header Wajib (semua endpoint):**
   - `X-API-Key: <FS_INTERNAL_API_KEY>` (dicocokkan dengan `env.FS_INTERNAL_API_KEY` menggunakan `crypto.timingSafeEqual`)
 - **Error Autentikasi:**
@@ -17,7 +17,7 @@ Dokumen ini merangkum seluruh endpoint internal pada Fullstack Backend (`FS`) ya
 
 ## 2. Daftar Endpoint
 
-### 2.1 `GET /internal/ai/price`
+### 2.1 `GET /api/v1/internal/ai/price`
 
 Mengambil harga jual produk/jasa berdasarkan `product_id` (tanpa harga modal).
 
@@ -40,7 +40,7 @@ Mengambil harga jual produk/jasa berdasarkan `product_id` (tanpa harga modal).
 
 ---
 
-### 2.2 `GET /internal/ai/stock`
+### 2.2 `GET /api/v1/internal/ai/stock`
 
 Mengambil jumlah stok fisik produk di cabang tertentu. Untuk produk kategori jasa (`Jasa servis`), `stock_qty` dan `minimum_stock` bernilai `null` dan `is_service: true`.
 
@@ -82,7 +82,7 @@ Mengambil jumlah stok fisik produk di cabang tertentu. Untuk produk kategori jas
 
 ---
 
-### 2.3 `GET /internal/ai/discount`
+### 2.3 `GET /api/v1/internal/ai/discount`
 
 Menghitung aturan diskon dan estimasi harga setelah diskon menggunakan `discountCalculateService` berdasarkan tipe pelanggan.
 
@@ -111,7 +111,7 @@ Menghitung aturan diskon dan estimasi harga setelah diskon menggunakan `discount
 
 ---
 
-### 2.4 `GET /internal/ai/catalog`
+### 2.4 `GET /api/v1/internal/ai/catalog`
 
 Mengambil daftar katalog produk & jasa untuk sinkronisasi in-memory cache AE (tanpa `cost_price`).
 
@@ -138,7 +138,7 @@ Mengambil daftar katalog produk & jasa untuk sinkronisasi in-memory cache AE (ta
 
 ---
 
-### 2.5 `GET /internal/ai/products`
+### 2.5 `GET /api/v1/internal/ai/products`
 
 Mengambil daftar ringkas seluruh produk & jasa aktif (hanya `product_id` dan `product_name`) untuk pencocokan nama produk di AE.
 
@@ -197,6 +197,6 @@ Setiap kali user mengirim pesan di chat, backend FS meneruskan permintaan ke AE 
 
 ## 4. Catatan Keamanan & Keselarasan Data
 
-- Seluruh endpoint `/internal/ai/*` mengembalikan JSON objek langsung (tanpa pembungkus `{ success, data }` seperti `/api/v1/*`, sedangkan error tetap memakai `{ success: false, error: { code, message } }`).
+- Seluruh endpoint `/api/v1/internal/ai/*` mengembalikan JSON objek langsung (tanpa pembungkus `{ success, data }` seperti endpoint FE lainnya, sedangkan error tetap memakai `{ success: false, error: { code, message } }`).
 - Kolom harga modal (`cost_price` dari tabel `product_costs`) **tidak pernah** disertakan dalam respons endpoint mana pun.
-- RBAC akses cabang pada `/internal/ai/stock` ditegakkan melalui header `X-Allowed-Branches` yang berasal dari scope user pada sesi chat.
+- RBAC akses cabang pada `/api/v1/internal/ai/stock` ditegakkan melalui header `X-Allowed-Branches` yang berasal dari scope user pada sesi chat.
