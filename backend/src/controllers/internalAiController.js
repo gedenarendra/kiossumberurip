@@ -82,9 +82,19 @@ async function getCatalog(req, res, next) {
   }
 }
 
+async function getProducts(_req, res, next) {
+  try {
+    const data = await internalAiService.listProductNames();
+    return res.status(200).json(data);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   getPrice,
   getStock,
   getDiscount,
   getCatalog,
+  getProducts,
 };

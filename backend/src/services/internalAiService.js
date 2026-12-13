@@ -209,9 +209,32 @@ async function getCatalogUpdates({ updatedSince = null } = {}) {
   };
 }
 
+/**
+ * Daftar ringkas seluruh produk aktif (hanya product_id dan product_name) untuk lookup AE.
+ */
+async function listProductNames() {
+  const { rows } = await pool.query(
+    `SELECT product_id, product_name
+     FROM products
+     WHERE is_active = TRUE
+     ORDER BY product_id`
+  );
+
+  const products = rows.map((row) => ({
+    product_id: row.product_id,
+    product_name: row.product_name,
+  }));
+
+  return {
+    products,
+    total: products.length,
+  };
+}
+
 module.exports = {
   getProductPrice,
   getProductStock,
   getProductDiscount,
   getCatalogUpdates,
+  listProductNames,
 };

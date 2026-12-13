@@ -138,6 +138,26 @@ Mengambil daftar katalog produk & jasa untuk sinkronisasi in-memory cache AE (ta
 
 ---
 
+### 2.5 `GET /internal/ai/products`
+
+Mengambil daftar ringkas seluruh produk & jasa aktif (hanya `product_id` dan `product_name`) untuk pencocokan nama produk di AE.
+
+- **Query Parameters:** Tidak ada.
+- **Response `200 OK`:**
+  ```json
+  {
+    "products": [
+      {
+        "product_id": "ACC-0002",
+        "product_name": "Aki GS Astra"
+      }
+    ],
+    "total": 446
+  }
+  ```
+
+---
+
 ## 3. Kontrak Request FS → AE (`POST {AI_SERVICE_URL}/chat`)
 
 Setiap kali user mengirim pesan di chat, backend FS meneruskan permintaan ke AE melalui `aiClientService.requestAiReply`:

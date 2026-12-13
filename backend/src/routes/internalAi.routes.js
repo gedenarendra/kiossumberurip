@@ -40,4 +40,6 @@ router.get(
   internalAiController.getCatalog
 );
 
+router.get('/products', internalAiController.getProducts);
+
 module.exports = router;
