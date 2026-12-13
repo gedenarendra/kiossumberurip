@@ -10,6 +10,7 @@ import {
 import { useAuth } from '@/context/auth/AuthContext';
 import {
   createRestockFromRecommendationsApi,
+  fetchBranchScopedData,
   fetchDashboardSummaryApi,
   fetchDemandForecastApi,
   fetchRestockRecommendationsApi,
@@ -56,8 +57,9 @@ const INITIAL_DASHBOARD_ANALYTICS = {
 };
 
 export function StoreProvider({ children }) {
-  const { user, branches } = useAuth();
+  const { user, branches, activeBranch } = useAuth();
   const currentUserKey = user ? `${user.id}:${user.role}` : null;
+  const activeBranchId = activeBranch?.id ?? null;
 
   const [items, setItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
@@ -72,6 +74,8 @@ export function StoreProvider({ children }) {
   const [syncError, setSyncError] = useState(null);
   const dashboardReqIdRef = useRef(0);
   const bootstrapReqIdRef = useRef(0);
+  const branchSyncReqIdRef = useRef(0);
+  const prevActiveBranchIdRef = useRef(activeBranchId);
   const branchesRef = useRef(branches);
   const cartRef = useRef(cart);
   const itemsRef = useRef(items);
@@ -150,6 +154,55 @@ export function StoreProvider({ children }) {
       }
     };
   }, [currentUserKey, userRole, refreshStoreData]);
+
+  // Saat Admin berpindah cabang aktif, refresh hanya endpoint sensitif cabang (/inventory & /transactions)
+  // tanpa mengulang bootstrap katalog/diskon/pelanggan.
+  useEffect(() => {
+    if (!currentUserKey || !userRole || activeBranchId === null) {
+      prevActiveBranchIdRef.current = activeBranchId;
+      return undefined;
+    }
+    if (String(prevActiveBranchIdRef.current) === String(activeBranchId)) {
+      return undefined;
+    }
+    prevActiveBranchIdRef.current = activeBranchId;
+
+    const reqId = ++branchSyncReqIdRef.current;
+    fetchBranchScopedData({
+      branchId: activeBranchId,
+      branches: branchesRef.current,
+    })
+      .then(({ inventoryRows, transactions: nextTransactions }) => {
+        if (reqId !== branchSyncReqIdRef.current) return;
+        if (Array.isArray(inventoryRows) && inventoryRows.length > 0) {
+          setItems((prev) =>
+            prev.map((item) => {
+              const match = inventoryRows.find((r) => (r.productId || r.product_id) === item.id);
+              if (!match) return item;
+              return {
+                ...item,
+                stockByBranch: {
+                  ...item.stockByBranch,
+                  [activeBranchId]: Number(match.stockQty ?? match.stock_qty ?? 0),
+                },
+              };
+            }),
+          );
+        }
+        if (Array.isArray(nextTransactions)) {
+          setTransactions(nextTransactions);
+        }
+      })
+      .catch(() => {
+        // Pertahankan state terakhir jika sinkronisasi cabang di background gagal.
+      });
+
+    return () => {
+      if (branchSyncReqIdRef.current === reqId) {
+        branchSyncReqIdRef.current += 1;
+      }
+    };
+  }, [activeBranchId, currentUserKey, userRole]);
 
   useEffect(() => {
     if (!Array.isArray(branches) || branches.length === 0) return undefined;

@@ -58,19 +58,24 @@ export function useChatbot({ isOpen, onForceScroll }) {
   );
 
   const userId = user?.id;
+  const activeBranchId = activeBranch?.id ?? null;
 
   useEffect(() => {
     if (!isOpen || !userId) return undefined;
     let cancelled = false;
     Promise.resolve().then(() => {
-      if (!cancelled) setIsLoadingHistory(true);
+      if (!cancelled) {
+        setActiveConversationId(null);
+        setApiMessages([]);
+        setIsLoadingHistory(true);
+      }
     });
 
     listConversationsApi({ page: 1, limit: 10 })
       .then(async ({ conversations: list }) => {
         if (cancelled) return;
         setConversations(list);
-        if (list.length > 0 && !activeConvIdRef.current) {
+        if (list.length > 0) {
           const latestId = list[0].conversationId;
           setActiveConversationId(latestId);
           const msgs = await fetchConversationMessagesApi(latestId);
@@ -89,7 +94,7 @@ export function useChatbot({ isOpen, onForceScroll }) {
     return () => {
       cancelled = true;
     };
-  }, [isOpen, userId]);
+  }, [isOpen, userId, activeBranchId]);
 
   const handleSelectConversation = useCallback(async (convId) => {
     setActiveConversationId(convId);

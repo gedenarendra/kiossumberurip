@@ -138,6 +138,9 @@ describe('Feature: Dasbor Analitik Admin', () => {
       ([url]) => url === '/catalog/bootstrap'
     ).length;
     expect(bootstrapCountAfter).toBe(1);
+    const inventoryCalls = getSpy.mock.calls.filter(([url]) => url === '/inventory');
+    expect(inventoryCalls).toHaveLength(1);
+    expect(inventoryCalls[0][1]?.params?.branchId).toBe(3);
   });
 
   it('exposes syncError when bootstrap fails and recovers via refreshStoreData', async () => {

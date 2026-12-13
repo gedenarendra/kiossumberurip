@@ -152,9 +152,17 @@ describe('Services: Best Case, Edge Case, Worst Case & Data Validation', () => {
         search: '',
       })
     ).toHaveLength(1);
+    expect(
+      filterTransactions(TEST_TRANSACTIONS, {
+        branchScope: 'active',
+        activeBranchId: '2',
+        search: '',
+      })
+    ).toHaveLength(1);
 
     const summary = computeDashboardSummary(TEST_TRANSACTIONS, TEST_ITEMS, TEST_BRANCHES, 'all');
     expect(summary.count).toBe(3);
+    expect(computeDashboardSummary(TEST_TRANSACTIONS, TEST_ITEMS, TEST_BRANCHES, '3').totalRevenue).toBe(45000);
     expect(computeBranchBreakdown(TEST_BRANCHES, TEST_TRANSACTIONS, TEST_ITEMS)).toHaveLength(3);
   });
 

@@ -7,7 +7,7 @@ export function filterTransactions(
 ) {
   const searchQuery = search.trim().toLowerCase();
   return transactions.filter((trx) => {
-    if (branchScope === 'active' && trx.branchId !== activeBranchId) return false;
+    if (branchScope === 'active' && String(trx.branchId) !== String(activeBranchId)) return false;
     if (!searchQuery) return true;
     return (
       trx.invoiceNumber.toLowerCase().includes(searchQuery) ||

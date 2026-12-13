@@ -72,6 +72,15 @@ export async function fetchBranchInventoryApi(branchId) {
   return res.data?.data || [];
 }
 
+export async function fetchBranchScopedData({ branchId, branches }) {
+  const [inventoryRows, trxRes] = await Promise.all([
+    fetchBranchInventoryApi(branchId),
+    apiClient.get('/transactions', { params: { limit: 100 } }),
+  ]);
+  const transactions = (trxRes.data?.data || []).map((t) => mapBackendTransaction(t, branches));
+  return { inventoryRows, transactions };
+}
+
 export async function adjustInventoryApi({
   branchId,
   productId,

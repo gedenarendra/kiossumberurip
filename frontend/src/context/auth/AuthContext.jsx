@@ -122,15 +122,16 @@ export function AuthProvider({ children }) {
     const result = await resolveActiveBranch(branchId, branches);
     const nextBranch = result?.branch || result;
     if (nextBranch) {
+      const updatedUser = result?.user || (user ? { ...user, activeBranchId: nextBranch.id } : null);
       setActiveBranchState(nextBranch);
+      if (updatedUser) {
+        setUser(updatedUser);
+      }
       saveStoredSession({
         ...(result?.token ? { accessToken: result.token } : {}),
-        ...(result?.user ? { user: result.user } : {}),
+        ...(updatedUser ? { user: updatedUser } : {}),
         activeBranch: nextBranch,
       });
-      if (result?.user) {
-        setUser(result.user);
-      }
     }
     return nextBranch;
   };

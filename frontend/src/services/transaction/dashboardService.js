@@ -6,7 +6,7 @@ import { getStockRiskStatus } from '@/services/catalog/stockService';
 export function computeDashboardSummary(transactions, items, branches, selectedBranchId = 'all') {
   const scopedTransactions = transactions.filter((t) => {
     if (t.status === 'Dibatalkan') return false;
-    if (selectedBranchId !== 'all' && t.branchId !== Number(selectedBranchId)) return false;
+    if (selectedBranchId !== 'all' && String(t.branchId) !== String(selectedBranchId)) return false;
     return true;
   });
 
@@ -18,7 +18,7 @@ export function computeDashboardSummary(transactions, items, branches, selectedB
   for (const item of items) {
     if (item.category === 'Jasa') continue;
     for (const branch of branches) {
-      if (selectedBranchId !== 'all' && branch.id !== Number(selectedBranchId)) continue;
+      if (selectedBranchId !== 'all' && String(branch.id) !== String(selectedBranchId)) continue;
       const stock = Number(item.stockByBranch[branch.id] ?? 0);
       const risk = getStockRiskStatus(stock, item.minStock, item.category);
       if (risk === 'kritis' || risk === 'waspada') {
@@ -46,7 +46,7 @@ export function computeDashboardSummary(transactions, items, branches, selectedB
 export function computeBranchBreakdown(branches, transactions, items) {
   return branches.map((branch) => {
     const branchTrx = transactions.filter(
-      (t) => t.branchId === branch.id && t.status !== 'Dibatalkan'
+      (t) => String(t.branchId) === String(branch.id) && t.status !== 'Dibatalkan'
     );
     const revenue = branchTrx.reduce((sum, t) => sum + t.total, 0);
     const criticalCount = items.filter(
