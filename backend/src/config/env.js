@@ -32,7 +32,7 @@ const env = {
   AI_SERVICE_API_KEY: process.env.AI_SERVICE_API_KEY || '',
   AI_SERVICE_TIMEOUT_MS: Math.max(
     1000,
-    parseInt(process.env.AI_SERVICE_TIMEOUT_MS || '15000', 10) || 15000
+    parseInt(process.env.AI_SERVICE_TIMEOUT_MS || '35000', 10) || 35000
   ),
   FS_INTERNAL_API_KEY: process.env.FS_INTERNAL_API_KEY || '',
 };

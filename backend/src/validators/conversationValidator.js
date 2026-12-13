@@ -26,7 +26,7 @@ const getMessagesQuery = Joi.object({
 const branchIdOptional = Joi.string().trim().uppercase().pattern(/^BR\d{2}$/).allow(null).optional();
 
 const sendMessageBody = Joi.object({
-  message: Joi.string().trim().min(1).max(2000).required(),
+  message: Joi.string().trim().min(1).max(500).required(),
   branchId: branchIdOptional,
   branch_id: branchIdOptional,
   allowedBranchIds: Joi.array().items(Joi.string().trim().uppercase().pattern(/^BR\d{2}$/)).min(1).max(10).optional(),
