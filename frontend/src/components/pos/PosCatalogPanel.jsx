@@ -1,11 +1,11 @@
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { SearchInput } from "@/components/common/SearchInput";
-import { EmptyState } from "@/components/common/EmptyState";
-import { PaginationBar } from "@/components/common/PaginationBar";
-import { usePagination } from "@/hooks/ui/usePagination";
-import { getStockRiskStatus } from "@/services/catalog/stockService";
-import { getCatalogItemMeta } from "@/services/transaction/cartService";
-import { cn, formatRupiah, getStockRiskBadgeClass } from "@/lib/utils";
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { SearchInput } from '@/components/common/SearchInput';
+import { EmptyState } from '@/components/common/EmptyState';
+import { PaginationBar } from '@/components/common/PaginationBar';
+import { usePagination } from '@/hooks/ui/usePagination';
+import { getStockRiskStatus } from '@/services/catalog/stockService';
+import { getCatalogItemMeta } from '@/services/transaction/cartService';
+import { cn, formatRupiah, getStockRiskBadgeClass } from '@/lib/utils';
 
 const CATEGORY_TABS_PER_PAGE = 4;
 
@@ -75,10 +75,10 @@ export function PosCatalogPanel({
                 aria-selected={categoryFilter === cat}
                 onClick={() => onCategoryChange(cat)}
                 className={cn(
-                  "flex min-h-9 min-w-0 flex-1 items-center justify-center rounded-lg px-2 py-1 text-center text-[11px] leading-tight font-semibold whitespace-normal wrap-break-word transition-colors",
+                  'flex min-h-9 min-w-0 flex-1 items-center justify-center rounded-lg px-2 py-1 text-center text-[11px] leading-tight font-semibold whitespace-normal wrap-break-word transition-colors',
                   categoryFilter === cat
-                    ? "bg-light-surface text-light-on-surface shadow-xs"
-                    : "text-light-on-surface-variant hover:text-light-on-surface",
+                    ? 'bg-light-surface text-light-on-surface shadow-xs'
+                    : 'text-light-on-surface-variant hover:text-light-on-surface'
                 )}
               >
                 {cat}
@@ -89,9 +89,7 @@ export function PosCatalogPanel({
           {hasCategoryOverflow && (
             <button
               type="button"
-              onClick={() =>
-                setCategoryPage(Math.min(totalCategoryPages, categoryPage + 1))
-              }
+              onClick={() => setCategoryPage(Math.min(totalCategoryPages, categoryPage + 1))}
               disabled={categoryPage >= totalCategoryPages}
               aria-label="Kategori berikutnya"
               className="flex min-h-9 min-w-8 shrink-0 items-center justify-center rounded-lg text-light-on-surface hover:bg-light-surface disabled:opacity-35"
@@ -121,18 +119,9 @@ export function PosCatalogPanel({
         <>
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {paginatedItems.map((item) => {
-              const {
-                stock,
-                isService,
-                outOfStock,
-                itemDiscountRate,
-                discountedPrice,
-              } = getCatalogItemMeta(item, branchId, activeRates);
-              const risk = getStockRiskStatus(
-                stock,
-                item.minStock,
-                item.category,
-              );
+              const { stock, isService, outOfStock, itemDiscountRate, discountedPrice } =
+                getCatalogItemMeta(item, branchId, activeRates);
+              const risk = getStockRiskStatus(stock, item.minStock, item.category);
 
               return (
                 <li
@@ -141,21 +130,15 @@ export function PosCatalogPanel({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="font-mono text-xs text-light-outline">
-                        {item.sku}
-                      </span>
-                      <p className="mt-0.5 text-sm font-bold text-light-on-surface">
-                        {item.name}
-                      </p>
-                      <p className="text-xs text-light-on-surface-variant">
-                        {item.category}
-                      </p>
+                      <span className="font-mono text-xs text-light-outline">{item.sku}</span>
+                      <p className="mt-0.5 text-sm font-bold text-light-on-surface">{item.name}</p>
+                      <p className="text-xs text-light-on-surface-variant">{item.category}</p>
                     </div>
                     {!isService ? (
                       <span
                         className={cn(
-                          "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize tabular-nums",
-                          getStockRiskBadgeClass(risk),
+                          'shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize tabular-nums',
+                          getStockRiskBadgeClass(risk)
                         )}
                       >
                         Stok: {stock} {item.unit}
@@ -186,7 +169,7 @@ export function PosCatalogPanel({
                       className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-light-primary px-3.5 py-1.5 text-xs font-semibold text-light-on-primary transition-colors hover:bg-light-primary-container disabled:opacity-40"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{outOfStock ? "Habis" : "Tambah"}</span>
+                      <span>{outOfStock ? 'Habis' : 'Tambah'}</span>
                     </button>
                   </div>
                 </li>

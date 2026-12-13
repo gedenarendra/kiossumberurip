@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/context/auth/AuthContext';
 import { useStore } from '@/context/store/StoreContext';
-import { isMockApiEnabled } from '@/services/auth/sessionHelpers';
-import {
-  generateChatbotReply,
-  mapConversationMessageToUi,
-} from '@/services/chatbot/chatbotService';
+import { mapConversationMessageToUi } from '@/services/chatbot/chatbotService';
 import { toBackendCustomerType } from '@/services/api/backendMappers';
 import {
   createConversationApi,
@@ -18,16 +14,8 @@ import { CHATBOT_QUICK_PROMPTS } from '@/data/appConfig';
 import { makeUuid } from '@/lib/utils';
 
 export function useChatbot({ isOpen, onForceScroll }) {
-  const isMockMode = isMockApiEnabled();
-  const { user, activeBranch, branches } = useAuth();
-  const {
-    items,
-    transactions,
-    discountRule,
-    posCheckout,
-    chatMessages: mockMessages,
-    appendChatMessages,
-  } = useStore();
+  const { user, activeBranch } = useAuth();
+  const { posCheckout } = useStore();
 
   const visiblePrompts = useMemo(
     () => CHATBOT_QUICK_PROMPTS.filter((p) => p.roles.includes(user?.role)),
@@ -56,25 +44,23 @@ export function useChatbot({ isOpen, onForceScroll }) {
 
   const messages = useMemo(
     () =>
-      isMockMode
-        ? mockMessages
-        : apiMessages.length > 0
-          ? apiMessages
-          : [
-              {
-                id: 'api-welcome',
-                sender: 'assistant',
-                text: `Halo! Saya Asisten Kios Sumber Urip (${activeBranch?.name || 'Cabang Aktif'}). Tanyakan harga, stok cabang, atau aturan diskon produk.`,
-                status: 'completed',
-              },
-            ],
-    [isMockMode, mockMessages, apiMessages, activeBranch?.name]
+      apiMessages.length > 0
+        ? apiMessages
+        : [
+            {
+              id: 'api-welcome',
+              sender: 'assistant',
+              text: `Halo! Saya Asisten Kios Sumber Urip (${activeBranch?.name || 'Cabang Aktif'}). Tanyakan harga, stok cabang, atau aturan diskon produk.`,
+              status: 'completed',
+            },
+          ],
+    [apiMessages, activeBranch?.name]
   );
 
   const userId = user?.id;
 
   useEffect(() => {
-    if (isMockMode || !isOpen || !userId) return undefined;
+    if (!isOpen || !userId) return undefined;
     let cancelled = false;
     Promise.resolve().then(() => {
       if (!cancelled) setIsLoadingHistory(true);
@@ -103,7 +89,7 @@ export function useChatbot({ isOpen, onForceScroll }) {
     return () => {
       cancelled = true;
     };
-  }, [isMockMode, isOpen, userId]);
+  }, [isOpen, userId]);
 
   const handleSelectConversation = useCallback(async (convId) => {
     setActiveConversationId(convId);
@@ -145,22 +131,6 @@ export function useChatbot({ isOpen, onForceScroll }) {
     async (rawText) => {
       const clean = String(rawText || '').trim();
       if (!clean || isSending) return;
-
-      if (isMockMode) {
-        const reply = generateChatbotReply(clean, {
-          items,
-          transactions,
-          branches,
-          activeBranch,
-          discountRule,
-          userRole: user?.role,
-        });
-
-        onForceScrollRef.current?.();
-        appendChatMessages(clean, reply);
-        setInput('');
-        return;
-      }
 
       setIsSending(true);
       setInput('');
@@ -232,23 +202,10 @@ export function useChatbot({ isOpen, onForceScroll }) {
         setIsSending(false);
       }
     },
-    [
-      isSending,
-      isMockMode,
-      items,
-      transactions,
-      branches,
-      activeBranch,
-      discountRule,
-      user?.role,
-      appendChatMessages,
-      activeConversationId,
-      posCheckout,
-    ]
+    [isSending, activeConversationId, posCheckout]
   );
 
   return {
-    isMockMode,
     activeBranch,
     visiblePrompts,
     messages,

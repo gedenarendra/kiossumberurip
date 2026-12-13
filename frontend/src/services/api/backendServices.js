@@ -133,7 +133,10 @@ export async function createTransactionApi(payload, branches) {
     body.discountReason = String(payload.discountReason).trim();
   }
 
-  const res = await apiClient.post('/transactions', body);
+  const config = payload.idempotencyKey
+    ? { headers: { 'Idempotency-Key': String(payload.idempotencyKey) } }
+    : undefined;
+  const res = await apiClient.post('/transactions', body, config);
   return mapBackendTransaction(res.data?.data || {}, branches);
 }
 

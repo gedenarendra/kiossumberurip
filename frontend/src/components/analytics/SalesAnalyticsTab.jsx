@@ -33,11 +33,7 @@ import {
   KpiCard,
   MarginBadge,
 } from '@/components/analytics/AnalyticsPrimitives';
-import {
-  HARI_LENGKAP,
-  persen,
-  ringkas,
-} from '@/services/transaction/analyticsService';
+import { HARI_LENGKAP, persen, ringkas } from '@/services/transaction/analyticsService';
 import { formatRupiah } from '@/lib/utils';
 
 const AMBER = '#d97706';
@@ -111,14 +107,18 @@ export function SalesAnalyticsTab({
             <div className="flex items-start gap-2">
               <FileText aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
               <span>
-                <strong className="font-semibold text-zinc-800">Ringkasan Tren:</strong>{' '}
-                Rata-rata pemasukan mingguan berada di{' '}
+                <strong className="font-semibold text-zinc-800">Ringkasan Tren:</strong> Rata-rata
+                pemasukan mingguan berada di{' '}
                 <strong className="text-zinc-900">{formatRupiah(analytics.avgMingguan)}</strong>.
                 Performa tertinggi tercatat pada periode{' '}
-                <strong className="text-zinc-900">{analytics.mingguTerbaik.label}</strong>{' '}
-                sebesar{' '}
-                <strong className="text-zinc-900">{formatRupiah(analytics.mingguTerbaik.omzet)}</strong>{' '}
-                ({Number(analytics.selisihTerbaik) >= 0 ? `+${analytics.selisihTerbaik}%` : `${analytics.selisihTerbaik}%`}{' '}
+                <strong className="text-zinc-900">{analytics.mingguTerbaik.label}</strong> sebesar{' '}
+                <strong className="text-zinc-900">
+                  {formatRupiah(analytics.mingguTerbaik.omzet)}
+                </strong>{' '}
+                (
+                {Number(analytics.selisihTerbaik) >= 0
+                  ? `+${analytics.selisihTerbaik}%`
+                  : `${analytics.selisihTerbaik}%`}{' '}
                 dari rata-rata).
               </span>
             </div>
@@ -126,10 +126,7 @@ export function SalesAnalyticsTab({
         }
       >
         <ResponsiveContainer width="100%" height={270}>
-          <AreaChart
-            data={analytics.mingguan}
-            margin={{ top: 10, right: 12, left: -8, bottom: 0 }}
-          >
+          <AreaChart data={analytics.mingguan} margin={{ top: 10, right: 12, left: -8, bottom: 0 }}>
             <defs>
               <linearGradient id="cleanOmzet" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={AMBER} stopOpacity={0.22} />
@@ -191,8 +188,8 @@ export function SalesAnalyticsTab({
                 <Percent aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
                 <span>
                   <strong className="font-semibold text-zinc-800">Baca Cepat:</strong>{' '}
-                  <strong className="text-zinc-900">{analytics.topKatOmzet.label}</strong>{' '}
-                  menjadi penyumbang omzet terbesar ({analytics.topKatOmzet.share.toFixed(1)}
+                  <strong className="text-zinc-900">{analytics.topKatOmzet.label}</strong> menjadi
+                  penyumbang omzet terbesar ({analytics.topKatOmzet.share.toFixed(1)}
                   %), sementara margin keuntungan tertinggi berasal dari{' '}
                   <strong className="text-zinc-900">{analytics.topKatMargin.label}</strong> (
                   {analytics.topKatMargin.nilai.toFixed(1)}%).
@@ -323,17 +320,12 @@ export function SalesAnalyticsTab({
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-semibold tabular-nums ${
-                          idx === 0
-                            ? 'bg-amber-500 text-white'
-                            : 'bg-zinc-100 text-zinc-500'
+                          idx === 0 ? 'bg-amber-500 text-white' : 'bg-zinc-100 text-zinc-500'
                         }`}
                       >
                         {idx + 1}
                       </span>
-                      <span
-                        className="truncate font-medium text-zinc-800"
-                        title={item.label}
-                      >
+                      <span className="truncate font-medium text-zinc-800" title={item.label}>
                         {item.label}
                       </span>
                     </div>
@@ -374,15 +366,11 @@ export function SalesAnalyticsTab({
           footer={
             analytics.hariRamai && analytics.hariSepi ? (
               <span>
-                <strong className="font-semibold text-zinc-800">Pola Kunjungan:</strong>{' '}
-                Puncak kesibukan terjadi pada hari{' '}
-                <strong className="text-zinc-900">
-                  {HARI_LENGKAP[analytics.hariRamai.label]}
-                </strong>{' '}
+                <strong className="font-semibold text-zinc-800">Pola Kunjungan:</strong> Puncak
+                kesibukan terjadi pada hari{' '}
+                <strong className="text-zinc-900">{HARI_LENGKAP[analytics.hariRamai.label]}</strong>{' '}
                 ({analytics.hariRamai.nilai.toFixed(1)} trx) dan paling lengang di hari{' '}
-                <strong className="text-zinc-900">
-                  {HARI_LENGKAP[analytics.hariSepi.label]}
-                </strong>{' '}
+                <strong className="text-zinc-900">{HARI_LENGKAP[analytics.hariSepi.label]}</strong>{' '}
                 ({analytics.hariSepi.nilai.toFixed(1)} trx).
                 {analytics.diffWeekendPct !== null && (
                   <>
@@ -413,11 +401,7 @@ export function SalesAnalyticsTab({
                 tickLine={false}
                 dy={6}
               />
-              <YAxis
-                tick={{ fill: '#71717a', fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-              />
+              <YAxis tick={{ fill: '#71717a', fontSize: 11 }} axisLine={false} tickLine={false} />
               <Tooltip
                 cursor={{ fill: '#fafafa' }}
                 content={<CleanTooltip formatter={(v) => `${v.toFixed(1)} transaksi`} />}
@@ -432,10 +416,7 @@ export function SalesAnalyticsTab({
               )}
               <Bar dataKey="nilai" name="Rata-rata" radius={[5, 5, 0, 0]} maxBarSize={34}>
                 {analytics.hariData.map((entry, idx) => (
-                  <Cell
-                    key={idx}
-                    fill={entry.nilai === analytics.maxHari ? AMBER : SLATE_MUTED}
-                  />
+                  <Cell key={idx} fill={entry.nilai === analytics.maxHari ? AMBER : SLATE_MUTED} />
                 ))}
                 <LabelList
                   dataKey="nilai"
@@ -456,11 +437,9 @@ export function SalesAnalyticsTab({
           footer={
             analytics.diskonSorted[0] ? (
               <span>
-                <strong className="font-semibold text-zinc-800">Evaluasi Diskon:</strong>{' '}
-                Segmen{' '}
+                <strong className="font-semibold text-zinc-800">Evaluasi Diskon:</strong> Segmen{' '}
                 <strong className="text-zinc-900">{analytics.diskonSorted[0].label}</strong>{' '}
-                menerima rata-rata diskon tertinggi (
-                {analytics.diskonSorted[0].nilai.toFixed(2)}%).
+                menerima rata-rata diskon tertinggi ({analytics.diskonSorted[0].nilai.toFixed(2)}%).
               </span>
             ) : null
           }
@@ -503,9 +482,15 @@ export function SalesAnalyticsTab({
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   {analytics.lewatCount > 0 ? (
-                    <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <AlertCircle
+                      aria-hidden="true"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+                    />
                   ) : (
-                    <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    <ShieldCheck
+                      aria-hidden="true"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                    />
                   )}
                   <div>
                     <p
@@ -537,9 +522,7 @@ export function SalesAnalyticsTab({
                   >
                     {analytics.lewatCount.toLocaleString('id-ID')}
                   </span>
-                  <span className="block text-[10px] font-medium text-zinc-500">
-                    temuan
-                  </span>
+                  <span className="block text-[10px] font-medium text-zinc-500">temuan</span>
                 </div>
               </div>
             </div>

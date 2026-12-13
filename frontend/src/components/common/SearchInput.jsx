@@ -1,5 +1,5 @@
-import { Search } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Search } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 /**
  * Shared accessible search input with leading search icon.
@@ -15,9 +15,8 @@ export function SearchInput({
   return (
     <div
       className={cn(
-        sticky &&
-          "sticky top-17 z-20 bg-light-background/95 py-2 backdrop-blur-xs lg:top-16",
-        className,
+        sticky && 'sticky top-17 z-20 bg-light-background/95 py-2 backdrop-blur-xs lg:top-16',
+        className
       )}
     >
       <div className="relative">

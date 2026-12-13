@@ -1,16 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { apiClient } from "@/lib/api";
-import { renderApp, seedSession } from "./testUtils";
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { mockBackendApi, renderApp, seedSession } from './testUtils';
 
-vi.mock("recharts", async (importOriginal) => {
+vi.mock('recharts', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
-    ResponsiveContainer: ({ children }) => (
-      <div data-testid="recharts-responsive">{children}</div>
-    ),
+    ResponsiveContainer: ({ children }) => <div data-testid="recharts-responsive">{children}</div>,
   };
 });
 
@@ -26,69 +23,76 @@ function buildAnalyticsPayload() {
       },
     ],
     mingguan: [
-      { label: "2026-01-05", omzet: 700000, laba: 210000 },
-      { label: "2026-01-12", omzet: 800000, laba: 240000 },
+      { label: '2026-01-05', omzet: 700000, laba: 210000 },
+      { label: '2026-01-12', omzet: 800000, laba: 240000 },
     ],
     kategori: [
-      { label: "Oli", nilai: 900000 },
-      { label: "Ban", nilai: 600000 },
+      { label: 'Oli', nilai: 900000 },
+      { label: 'Ban', nilai: 600000 },
     ],
     margin: [
-      { label: "Oli", nilai: 32.5 },
-      { label: "Ban", nilai: 25.0 },
+      { label: 'Oli', nilai: 32.5 },
+      { label: 'Ban', nilai: 25.0 },
     ],
     produk: [
-      { label: "Oli MPX2", nilai: 500000 },
-      { label: "Ban Luar", nilai: 400000 },
+      { label: 'Oli MPX2', nilai: 500000 },
+      { label: 'Ban Luar', nilai: 400000 },
     ],
     hari: [
       { dow: 1, nilai: 4 },
       { dow: 6, nilai: 8 },
     ],
-    diskon: [{ label: "rekanan", nilai: 8.5 }],
+    diskon: [{ label: 'rekanan', nilai: 8.5 }],
     lewat: [{ jumlah: 0 }],
     cabang: [
-      { id: "BR01", nama: "Padang Kerta" },
-      { id: "BR02", nama: "Jalan Nenas" },
+      { id: 'BR01', nama: 'Padang Kerta' },
+      { id: 'BR02', nama: 'Jalan Nenas' },
     ],
     opsi: {
-      kategori: ["Ban", "Oli"],
-      tipe: ["rekanan", "umum"],
+      kategori: ['Ban', 'Oli'],
+      tipe: ['rekanan', 'umum'],
     },
     stok: [
       {
-        cabang: "Padang Kerta",
-        produk: "Oli MPX2",
-        status: "Restock segera",
+        cabang: 'Padang Kerta',
+        produk: 'Oli MPX2',
+        status: 'Restock segera',
         stok: 2,
         rop: 6,
         pesan: 10,
       },
     ],
     prediksi: [
-      { label: "2026-01-05", aktual: 20, prediksi: 18 },
-      { label: "2026-01-12", aktual: null, prediksi: 22 },
+      { label: '2026-01-05', aktual: 20, prediksi: 18 },
+      { label: '2026-01-12', aktual: null, prediksi: 22 },
     ],
   };
 }
 
-describe("Feature: Admin Analytics Page (/admin/analytics)", () => {
+describe('Feature: Admin Analytics Page (/admin/analytics)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("initializes default date range (Jan 1 to today), handles filter reset, and switches tabs", async () => {
+  it('initializes default date range (Jan 1 to today), handles filter reset, and switches tabs', async () => {
     const user = userEvent.setup();
     const today = new Date();
     const expectedFrom = `${today.getFullYear()}-01-01`;
-    const expectedTo = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const expectedTo = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-    const getSpy = vi.spyOn(apiClient, "get").mockResolvedValue({
-      data: { success: true, data: buildAnalyticsPayload() },
+    const { getSpy } = mockBackendApi({ role: 'admin' });
+    const baseGet = getSpy.getMockImplementation();
+    getSpy.mockImplementation((url, config) => {
+      if (url === '/dashboard/analytics') {
+        return Promise.resolve({
+          data: { success: true, data: buildAnalyticsPayload() },
+        });
+      }
+      return baseGet(url, config);
     });
 
-    seedSession("admin");
-    renderApp(["/admin/analytics"]);
+    seedSession('admin');
+    renderApp(['/admin/analytics']);
 
     const fromInput = await screen.findByLabelText(/dari tanggal/i);
     const toInput = screen.getByLabelText(/sampai tanggal/i);
@@ -96,94 +100,98 @@ describe("Feature: Admin Analytics Page (/admin/analytics)", () => {
     expect(toInput).toHaveValue(expectedTo);
 
     // Reset button is hidden while filter matches initial defaults
-    expect(
-      screen.queryByRole("button", { name: /reset/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /reset/i })).not.toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText("Rp1.500.000")).toBeInTheDocument();
+      expect(screen.getByText('Rp1.500.000')).toBeInTheDocument();
     });
 
     expect(getSpy).toHaveBeenCalledWith(
-      "/dashboard/analytics",
+      '/dashboard/analytics',
       expect.objectContaining({
         params: {
           from: expectedFrom,
           to: expectedTo,
-          branch: "",
-          category: "",
-          type: "",
+          branch: '',
+          category: '',
+          type: '',
         },
         signal: expect.any(AbortSignal),
-      }),
+      })
     );
 
     // Changing branch reveals Reset button and triggers new fetch
-    await user.selectOptions(screen.getByLabelText(/filter cabang/i), "BR01");
-    const resetBtn = screen.getByRole("button", { name: /reset/i });
+    await user.selectOptions(screen.getByLabelText(/filter cabang/i), 'BR01');
+    const resetBtn = screen.getByRole('button', { name: /reset/i });
     expect(resetBtn).toBeInTheDocument();
 
     await user.click(resetBtn);
-    expect(screen.getByLabelText(/filter cabang/i)).toHaveValue("");
-    expect(
-      screen.queryByRole("button", { name: /reset/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/filter cabang/i)).toHaveValue('');
+    expect(screen.queryByRole('button', { name: /reset/i })).not.toBeInTheDocument();
 
     // Switch to Stok & Restock tab
-    await user.click(screen.getByRole("tab", { name: /stok & restock/i }));
-    expect(screen.getByText("Oli MPX2")).toBeInTheDocument();
-    expect(screen.getByText("Restock segera")).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /stok & restock/i }));
+    expect(screen.getByText('Oli MPX2')).toBeInTheDocument();
+    expect(screen.getByText('Restock segera')).toBeInTheDocument();
 
     // Switch to Prediksi tab
-    await user.click(screen.getByRole("tab", { name: /prediksi/i }));
-    expect(
-      screen.getByText(/perkiraan unit terjual minggu 2026-01-12/i),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /prediksi/i }));
+    expect(screen.getByText(/perkiraan unit terjual minggu 2026-01-12/i)).toBeInTheDocument();
   });
 
-  it("renders error alert when analytics API fails and neutralizes CSV formula injection", async () => {
+  it('renders error alert when analytics API fails and neutralizes CSV formula injection', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, "get").mockRejectedValueOnce(new Error("Server analitik offline"));
-
-    seedSession("admin");
-    renderApp(["/admin/analytics"]);
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/server analitik offline/i);
-
-    // Verify CSV download neutralizes formula injection payloads
+    let analyticsCallCount = 0;
     const payload = buildAnalyticsPayload();
     payload.stok = [
       {
-        cabang: "=CMD()",
-        produk: "+SUM(A1:A2)",
-        status: "Habis",
+        cabang: '=CMD()',
+        produk: '+SUM(A1:A2)',
+        status: 'Habis',
         stok: 0,
         rop: 5,
         pesan: 10,
       },
     ];
-    vi.spyOn(apiClient, "get").mockResolvedValueOnce({
-      data: { success: true, data: payload },
+
+    const { getSpy } = mockBackendApi({ role: 'admin' });
+    const baseGet = getSpy.getMockImplementation();
+    getSpy.mockImplementation((url, config) => {
+      if (url === '/dashboard/analytics') {
+        analyticsCallCount += 1;
+        if (analyticsCallCount === 1) {
+          return Promise.reject(new Error('Server analitik offline'));
+        }
+        return Promise.resolve({
+          data: { success: true, data: payload },
+        });
+      }
+      return baseGet(url, config);
     });
 
-    await user.click(screen.getByRole("button", { name: /perbarui/i }));
-    await user.click(await screen.findByRole("tab", { name: /stok & restock/i }));
+    seedSession('admin');
+    renderApp(['/admin/analytics']);
 
-    let capturedCsv = "";
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/server analitik offline/i);
+
+    await user.click(screen.getByRole('button', { name: /perbarui/i }));
+    await user.click(await screen.findByRole('tab', { name: /stok & restock/i }));
+
+    let capturedCsv = '';
     const origBlob = globalThis.Blob;
     globalThis.Blob = class MockBlob {
       constructor(parts) {
-        capturedCsv = parts.join("");
+        capturedCsv = parts.join('');
       }
     };
     const origCreateObjectURL = URL.createObjectURL;
     const origRevokeObjectURL = URL.revokeObjectURL;
-    URL.createObjectURL = vi.fn(() => "blob:mock");
+    URL.createObjectURL = vi.fn(() => 'blob:mock');
     URL.revokeObjectURL = vi.fn();
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
-    await user.click(screen.getByRole("button", { name: /unduh csv/i }));
+    await user.click(screen.getByRole('button', { name: /unduh csv/i }));
 
     expect(capturedCsv).toContain(`"'=CMD()"`);
     expect(capturedCsv).toContain(`"'+SUM(A1:A2)"`);

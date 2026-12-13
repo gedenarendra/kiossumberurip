@@ -1,8 +1,5 @@
 import { Plus, Minus, Trash2, Receipt } from 'lucide-react';
-import {
-  getCartItemCount,
-  getDiscountRatesForCustomer,
-} from '@/services/transaction/cartService';
+import { getCartItemCount, getDiscountRatesForCustomer } from '@/services/transaction/cartService';
 import { CUSTOMER_TYPES, PAYMENT_METHODS } from '@/data/appConfig';
 import { cn, formatRupiah } from '@/lib/utils';
 
@@ -69,7 +66,9 @@ export function PosCartPanel({
                   >
                     <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                  <span className="w-7 text-center text-xs font-bold tabular-nums">{entry.qty}</span>
+                  <span className="w-7 text-center text-xs font-bold tabular-nums">
+                    {entry.qty}
+                  </span>
                   <button
                     type="button"
                     onClick={() => onUpdateQty(entry.itemId, 1)}
@@ -94,7 +93,10 @@ export function PosCartPanel({
 
         <div className="mt-4 space-y-3 border-t border-light-outline-variant pt-4">
           <div>
-            <span id="pos-customer-type-label" className="block text-xs font-semibold text-light-on-surface">
+            <span
+              id="pos-customer-type-label"
+              className="block text-xs font-semibold text-light-on-surface"
+            >
               Tipe Pelanggan
             </span>
             <div
@@ -282,9 +284,7 @@ export function PosCartPanel({
             >
               <span>{isCashShort ? 'Kurang Bayar' : 'Kembalian'}</span>
               <span>
-                {isCashShort
-                  ? formatRupiah(shortfallAmount)
-                  : formatRupiah(changeAmount)}
+                {isCashShort ? formatRupiah(shortfallAmount) : formatRupiah(changeAmount)}
               </span>
             </div>
           )}

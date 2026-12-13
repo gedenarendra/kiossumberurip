@@ -8,18 +8,13 @@ import { usePagination } from '@/hooks/ui/usePagination';
 import { useAuth } from '@/context/auth/AuthContext';
 import { useStore } from '@/context/store/StoreContext';
 import { useToast } from '@/context/toast/ToastContext';
-import { isMockApiEnabled } from '@/services/auth/sessionHelpers';
-import {
-  filterSparepartItems,
-  getRestockActionFlags,
-} from '@/services/restock/restockService';
+import { filterSparepartItems, getRestockActionFlags } from '@/services/restock/restockService';
 import { RESTOCK_STATUS_STYLES } from '@/data/appConfig';
 import { cn } from '@/lib/utils';
 
 const ITEMS_PER_PAGE = 7;
 
 export function AdminRestockPage() {
-  const isMockMode = isMockApiEnabled();
   const { branches } = useAuth();
   const {
     items,
@@ -77,7 +72,9 @@ export function AdminRestockPage() {
       if (nextStatus === 'Diterima') {
         toast.success(`Stok ${draft.itemName} (+${draft.qty}) ditambahkan ke ${draft.branchName}.`);
       } else if (nextStatus === 'ordered') {
-        toast.success(`Draf restock ${draft.itemName} (+${draft.qty}) dipesan untuk ${draft.branchName}.`);
+        toast.success(
+          `Draf restock ${draft.itemName} (+${draft.qty}) dipesan untuk ${draft.branchName}.`
+        );
       } else {
         toast.info(`Status restock ${draft.sku} diubah menjadi ${nextStatus}.`);
       }
@@ -133,17 +130,15 @@ export function AdminRestockPage() {
           title="Draf Restock Pemasok"
           description='Ajukan pengadaan suku cadang ke pemasok. Menandai "Diterima" otomatis menambah stok cabang terkait.'
           actions={
-            !isMockMode ? (
-              <button
-                type="button"
-                disabled={isGeneratingDrafts}
-                onClick={handleGenerateDrafts}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-light-primary px-3.5 py-2 text-xs font-semibold text-light-on-primary transition-colors hover:bg-light-primary-container disabled:opacity-50"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isGeneratingDrafts ? 'Membuat Draf...' : 'Buat Draf Otomatis'}</span>
-              </button>
-            ) : null
+            <button
+              type="button"
+              disabled={isGeneratingDrafts}
+              onClick={handleGenerateDrafts}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-light-primary px-3.5 py-2 text-xs font-semibold text-light-on-primary transition-colors hover:bg-light-primary-container disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isGeneratingDrafts ? 'Membuat Draf...' : 'Buat Draf Otomatis'}</span>
+            </button>
           }
         />
 
@@ -272,101 +267,90 @@ export function AdminRestockPage() {
                 {paginatedDrafts.map((draft) => {
                   const actions = getRestockActionFlags(draft.status);
                   return (
-                <article
-                  key={draft.id}
-                  className="flex flex-col justify-between gap-4 rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-sm sm:flex-row sm:items-center"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={cn(
-                          'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                          RESTOCK_STATUS_STYLES[draft.status] || RESTOCK_STATUS_STYLES.Draft
+                    <article
+                      key={draft.id}
+                      className="flex flex-col justify-between gap-4 rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-sm sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={cn(
+                              'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+                              RESTOCK_STATUS_STYLES[draft.status] || RESTOCK_STATUS_STYLES.Draft
+                            )}
+                          >
+                            {draft.status}
+                          </span>
+                          <span className="font-mono text-[11px] text-light-outline">
+                            {draft.sku}
+                          </span>
+                          <span className="text-xs font-medium text-light-on-surface-variant">
+                            {draft.branchName}
+                          </span>
+                        </div>
+                        <h3 className="font-headline text-sm font-bold text-light-on-surface">
+                          {draft.itemName} ({draft.qty} unit)
+                        </h3>
+                        <p className="text-xs text-light-on-surface-variant">
+                          Pemasok: {draft.supplier}
+                        </p>
+                        {draft.note && (
+                          <p className="text-xs text-light-outline">Catatan: {draft.note}</p>
                         )}
-                      >
-                        {draft.status}
-                      </span>
-                      <span className="font-mono text-[11px] text-light-outline">{draft.sku}</span>
-                      <span className="text-xs font-medium text-light-on-surface-variant">
-                        {draft.branchName}
-                      </span>
-                    </div>
-                    <h3 className="font-headline text-sm font-bold text-light-on-surface">
-                      {draft.itemName} ({draft.qty} unit)
-                    </h3>
-                    <p className="text-xs text-light-on-surface-variant">
-                      Pemasok: {draft.supplier}
-                    </p>
-                    {draft.note && <p className="text-xs text-light-outline">Catatan: {draft.note}</p>}
-                  </div>
+                      </div>
 
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    {actions.canSubmitMock && (
-                      <button
-                        type="button"
-                        onClick={() => handleAdvanceStatus(draft, 'Diajukan')}
-                        className="min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
-                      >
-                        Ajukan ke Pemasok
-                      </button>
-                    )}
-                    {actions.canApprove && (
-                      <button
-                        type="button"
-                        onClick={() => handleAdvanceStatus(draft, 'approved')}
-                        className="min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
-                      >
-                        Setujui
-                      </button>
-                    )}
-                    {actions.canOrder && (
-                      <button
-                        type="button"
-                        onClick={() => handleAdvanceStatus(draft, 'ordered')}
-                        className={
-                          actions.canOrderPrimary
-                            ? 'inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800'
-                            : 'min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high'
-                        }
-                      >
-                        {actions.canOrderPrimary && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                        <span>Pesan</span>
-                      </button>
-                    )}
-                    {actions.canDelete && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(draft)}
-                        aria-label={`Hapus draf ${draft.itemName}`}
-                        className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Hapus</span>
-                      </button>
-                    )}
-                    {actions.canReceiveApi && (
-                      <button
-                        type="button"
-                        onClick={() => handleReceive(draft)}
-                        disabled={receivingId === draft.id}
-                        className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-40"
-                      >
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{receivingId === draft.id ? 'Menyimpan...' : 'Tandai Diterima'}</span>
-                      </button>
-                    )}
-                    {actions.canReceiveMock && (
-                      <button
-                        type="button"
-                        onClick={() => handleAdvanceStatus(draft, 'Diterima')}
-                        className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
-                      >
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Tandai Diterima</span>
-                      </button>
-                    )}
-                  </div>
-                </article>
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        {actions.canApprove && (
+                          <button
+                            type="button"
+                            onClick={() => handleAdvanceStatus(draft, 'approved')}
+                            className="min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
+                          >
+                            Setujui
+                          </button>
+                        )}
+                        {actions.canOrder && (
+                          <button
+                            type="button"
+                            onClick={() => handleAdvanceStatus(draft, 'ordered')}
+                            className={
+                              actions.canOrderPrimary
+                                ? 'inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800'
+                                : 'min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high'
+                            }
+                          >
+                            {actions.canOrderPrimary && (
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            <span>Pesan</span>
+                          </button>
+                        )}
+                        {actions.canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(draft)}
+                            aria-label={`Hapus draf ${draft.itemName}`}
+                            className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Hapus</span>
+                          </button>
+                        )}
+                        {actions.canReceiveApi && (
+                          <button
+                            type="button"
+                            onClick={() => handleReceive(draft)}
+                            disabled={receivingId === draft.id}
+                            className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-40"
+                          >
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {receivingId === draft.id ? 'Menyimpan...' : 'Tandai Diterima'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </article>
                   );
                 })}
                 <PaginationBar

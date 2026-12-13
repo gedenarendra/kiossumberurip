@@ -1,12 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/context/toast/ToastContext';
 import { AuthProvider } from '@/context/auth/AuthContext';
 import { AppRoutes } from '@/App';
-import { formatRupiah, isPositiveInteger, getStockRiskBadgeClass } from '@/lib/utils';
+import { formatRupiah, getStockRiskBadgeClass } from '@/lib/utils';
 import { normalizeApiError } from '@/lib/api';
+import { mockBackendApi } from './testUtils';
 
 function renderWithRouter(initialEntries = ['/login']) {
   return render(
@@ -29,15 +30,6 @@ describe('Foundation: Data Type, Validation & Utility Tests', () => {
     expect(formatRupiah('abc')).toBe('Rp0');
   });
 
-  it('validates positive integer quantities strictly', () => {
-    expect(isPositiveInteger(1)).toBe(true);
-    expect(isPositiveInteger(10)).toBe(true);
-    expect(isPositiveInteger(0)).toBe(false);
-    expect(isPositiveInteger(-2)).toBe(false);
-    expect(isPositiveInteger(1.5)).toBe(false);
-    expect(isPositiveInteger('2')).toBe(false);
-  });
-
   it('maps stock risk status to expected red/amber/emerald classes', () => {
     expect(getStockRiskBadgeClass('kritis')).toContain('bg-red-50');
     expect(getStockRiskBadgeClass('waspada')).toContain('bg-amber-50');
@@ -53,7 +45,48 @@ describe('Foundation: Data Type, Validation & Utility Tests', () => {
 
 describe('Auth & RBAC: Best Case, Worst Case, and Security Audit', () => {
   beforeEach(() => {
-    vi.stubEnv('VITE_USE_MOCK_API', 'true');
+    const { postSpy } = mockBackendApi();
+    const basePost = postSpy.getMockImplementation();
+    postSpy.mockImplementation((url, body, config) => {
+      if (url === '/auth/login') {
+        if (body.username === 'kasir01' && body.password === 'password123') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              data: {
+                token: 'jwt-cashier',
+                user: {
+                  user_id: 1,
+                  username: 'kasir01',
+                  full_name: 'Kasir 01',
+                  role: 'cashier',
+                  active_branch_id: 1,
+                },
+              },
+            },
+          });
+        }
+        if (body.username === 'admin01' && body.password === 'password123') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              data: {
+                token: 'jwt-admin',
+                user: {
+                  user_id: 2,
+                  username: 'admin01',
+                  full_name: 'Admin Sumber Urip',
+                  role: 'admin',
+                  active_branch_id: 1,
+                },
+              },
+            },
+          });
+        }
+        return Promise.reject({ statusCode: 401, message: 'Username atau password salah.' });
+      }
+      return basePost(url, body, config);
+    });
   });
 
   it('Best Case: logs in as cashier and redirects to /pos with active branch', async () => {

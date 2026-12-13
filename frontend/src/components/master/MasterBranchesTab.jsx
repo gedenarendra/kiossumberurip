@@ -71,7 +71,10 @@ export function MasterBranchesTab() {
         </div>
 
         <div>
-          <label htmlFor="branch-name" className="block text-xs font-semibold text-light-on-surface">
+          <label
+            htmlFor="branch-name"
+            className="block text-xs font-semibold text-light-on-surface"
+          >
             Nama Cabang
           </label>
           <input

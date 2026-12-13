@@ -1,10 +1,10 @@
-import { DEFAULT_BRANCHES, isMockApiEnabled, sanitizeStoredUser } from "@/services/auth/sessionHelpers";
+import { sanitizeStoredUser } from '@/services/auth/sessionHelpers';
 
 const AUTH_STORAGE_KEYS = {
-  token: "ksu_access_token",
-  user: "ksu_user",
-  activeBranch: "ksu_active_branch",
-  branches: "ksu_mock_branches_v1",
+  token: 'ksu_access_token',
+  user: 'ksu_user',
+  activeBranch: 'ksu_active_branch',
+  branches: 'ksu_branches_cache_v1',
 };
 
 export function loadStoredToken() {
@@ -24,10 +24,7 @@ export function loadStoredUser() {
     const saved = localStorage.getItem(AUTH_STORAGE_KEYS.user);
     return saved ? sanitizeStoredUser(JSON.parse(saved)) : null;
   } catch (err) {
-    console.warn(
-      "[AuthContext] Gagal membaca ksu_user dari localStorage:",
-      err,
-    );
+    console.warn('[AuthContext] Gagal membaca ksu_user dari localStorage:', err);
     return null;
   }
 }
@@ -35,30 +32,22 @@ export function loadStoredUser() {
 export function loadStoredBranches() {
   try {
     const saved = localStorage.getItem(AUTH_STORAGE_KEYS.branches);
-    if (!saved) return isMockApiEnabled() ? DEFAULT_BRANCHES : [];
+    if (!saved) return [];
     const parsed = JSON.parse(saved);
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    return isMockApiEnabled() ? DEFAULT_BRANCHES : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
-    console.warn(
-      "[AuthContext] Gagal membaca ksu_mock_branches_v1 dari localStorage:",
-      err,
-    );
-    return isMockApiEnabled() ? DEFAULT_BRANCHES : [];
+    console.warn('[AuthContext] Gagal membaca ksu_branches_cache_v1 dari localStorage:', err);
+    return [];
   }
 }
 
 export function loadStoredActiveBranch() {
   try {
     const saved = localStorage.getItem(AUTH_STORAGE_KEYS.activeBranch);
-    if (saved) return JSON.parse(saved);
-    return isMockApiEnabled() ? DEFAULT_BRANCHES[0] : null;
+    return saved ? JSON.parse(saved) : null;
   } catch (err) {
-    console.warn(
-      "[AuthContext] Gagal membaca ksu_active_branch dari localStorage:",
-      err,
-    );
-    return isMockApiEnabled() ? DEFAULT_BRANCHES[0] : null;
+    console.warn('[AuthContext] Gagal membaca ksu_active_branch dari localStorage:', err);
+    return null;
   }
 }
 
@@ -70,10 +59,7 @@ export function saveStoredSession({ accessToken, user, activeBranch }) {
     localStorage.setItem(AUTH_STORAGE_KEYS.user, JSON.stringify(user));
   }
   if (activeBranch !== undefined) {
-    localStorage.setItem(
-      AUTH_STORAGE_KEYS.activeBranch,
-      JSON.stringify(activeBranch),
-    );
+    localStorage.setItem(AUTH_STORAGE_KEYS.activeBranch, JSON.stringify(activeBranch));
   }
 }
 
@@ -84,8 +70,5 @@ export function clearStoredSession() {
 }
 
 export function saveStoredBranches(nextBranches) {
-  localStorage.setItem(
-    AUTH_STORAGE_KEYS.branches,
-    JSON.stringify(nextBranches),
-  );
+  localStorage.setItem(AUTH_STORAGE_KEYS.branches, JSON.stringify(nextBranches));
 }

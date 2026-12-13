@@ -96,7 +96,13 @@ describe('Backend API Contract Integration & Mappers', () => {
         customerType: 'pemerintah',
         customerName: 'Dinas PU',
         paymentMethod: 'cash',
-        totals: { grossAmount: 50000, totalDiscountAmount: 2500, amountDue: 47500, paymentAmount: 50000, changeAmount: 2500 },
+        totals: {
+          grossAmount: 50000,
+          totalDiscountAmount: 2500,
+          amountDue: 47500,
+          paymentAmount: 50000,
+          changeAmount: 2500,
+        },
         status: 'completed',
       },
       [{ id: 'BR01', name: 'Padang Kerta' }]
@@ -106,7 +112,14 @@ describe('Backend API Contract Integration & Mappers', () => {
     expect(trx.total).toBe(47500);
 
     const draft = mapBackendRestockDraft(
-      { draftId: 1, branchId: 'BR02', productId: 'BNC-0002', productName: 'GT Radial', proposedQty: 4, status: 'draft' },
+      {
+        draftId: 1,
+        branchId: 'BR02',
+        productId: 'BNC-0002',
+        productName: 'GT Radial',
+        proposedQty: 4,
+        status: 'draft',
+      },
       [{ id: 'BR02', name: 'Jalan Nenas' }]
     );
     expect(draft.branchName).toBe('Jalan Nenas');
@@ -118,11 +131,29 @@ describe('Backend API Contract Integration & Mappers', () => {
       {
         kpi: { total_penjualan: 1500000, total_transaksi: 10 },
         penjualan_per_cabang_bulan: [
-          { branch_id: 'BR01', branch_name: 'Padang Kerta', jumlah_transaksi: 6, total_penjualan: 900000 },
-          { branch_id: 'BR02', branch_name: 'Jalan Nenas', jumlah_transaksi: 4, total_penjualan: 600000 },
+          {
+            branch_id: 'BR01',
+            branch_name: 'Padang Kerta',
+            jumlah_transaksi: 6,
+            total_penjualan: 900000,
+          },
+          {
+            branch_id: 'BR02',
+            branch_name: 'Jalan Nenas',
+            jumlah_transaksi: 4,
+            total_penjualan: 600000,
+          },
         ],
         peringatan_stok_teratas: [
-          { branch_id: 'BR02', branch_name: 'Jalan Nenas', product_id: 'BNC-0002', product_name: 'GT Radial', stok_sekarang: 0, minimum_stock: 1, risiko_stok: 'Kritis' },
+          {
+            branch_id: 'BR02',
+            branch_name: 'Jalan Nenas',
+            product_id: 'BNC-0002',
+            product_name: 'GT Radial',
+            stok_sekarang: 0,
+            minimum_stock: 1,
+            risiko_stok: 'Kritis',
+          },
         ],
       },
       [
@@ -254,10 +285,16 @@ describe('Backend API Contract Integration & Mappers', () => {
         data: { success: true, data: { by_customer_type: [] } },
       });
       const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
-        data: { success: true, data: { productId: 'ACC-0099', branchId: 'BR04', category_name: 'Oli' } },
+        data: {
+          success: true,
+          data: { productId: 'ACC-0099', branchId: 'BR04', category_name: 'Oli' },
+        },
       });
       const patchSpy = vi.spyOn(apiClient, 'patch').mockResolvedValue({
-        data: { success: true, data: { productId: 'ACC-0001', branchId: 'BR04', category_name: 'Jasa servis' } },
+        data: {
+          success: true,
+          data: { productId: 'ACC-0001', branchId: 'BR04', category_name: 'Jasa servis' },
+        },
       });
 
       await updateDiscountRuleApi({ isActive: true, ratesByType: {} });
@@ -270,11 +307,14 @@ describe('Backend API Contract Integration & Mappers', () => {
         { sku: 'ACC-0099', name: 'Busi Baru', category: 'Aksesoris', price: 25000, minStock: 5 },
         [{ id: 'BR01' }]
       );
-      expect(postSpy).toHaveBeenCalledWith('/products', expect.objectContaining({
-        productId: 'ACC-0099',
-        categoryName: 'Aksesoris',
-        sellingPrice: 25000,
-      }));
+      expect(postSpy).toHaveBeenCalledWith(
+        '/products',
+        expect.objectContaining({
+          productId: 'ACC-0099',
+          categoryName: 'Aksesoris',
+          sellingPrice: 25000,
+        })
+      );
 
       await updateProductApi('ACC-0001', { categoryName: 'Aksesoris', price: 30000 });
       expect(patchSpy).toHaveBeenCalledWith('/products/ACC-0001', {

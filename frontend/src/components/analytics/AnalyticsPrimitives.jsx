@@ -9,9 +9,7 @@ export function Card({ title, subtitle, right, footer, children, className = '' 
           <h2 className="font-headline text-sm font-semibold tracking-tight text-zinc-900 sm:text-base">
             {title}
           </h2>
-          {subtitle && (
-            <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{subtitle}</p>
-          )}
+          {subtitle && <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{subtitle}</p>}
         </div>
         {right && <div className="shrink-0">{right}</div>}
       </div>
@@ -32,17 +30,11 @@ export function KpiCard({ icon: Icon, label, value, caption, accent = false }) {
   return (
     <div
       className={`flex flex-col justify-between rounded-2xl border p-5 transition-colors ${
-        accent
-          ? 'border-shell bg-shell text-on-shell'
-          : 'border-zinc-200/80 bg-white text-zinc-900'
+        accent ? 'border-shell bg-shell text-on-shell' : 'border-zinc-200/80 bg-white text-zinc-900'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span
-          className={`text-xs font-medium ${
-            accent ? 'text-shell-muted' : 'text-zinc-500'
-          }`}
-        >
+        <span className={`text-xs font-medium ${accent ? 'text-shell-muted' : 'text-zinc-500'}`}>
           {label}
         </span>
         <span
@@ -62,13 +54,7 @@ export function KpiCard({ icon: Icon, label, value, caption, accent = false }) {
         >
           {value}
         </p>
-        <p
-          className={`mt-1 text-xs ${
-            accent ? 'text-shell-muted' : 'text-zinc-500'
-          }`}
-        >
-          {caption}
-        </p>
+        <p className={`mt-1 text-xs ${accent ? 'text-shell-muted' : 'text-zinc-500'}`}>{caption}</p>
       </div>
     </div>
   );
@@ -80,13 +66,13 @@ export function CleanTooltip({ active, payload, label, formatter, showMargin = f
   const omzetItem = payload.find((p) => p.dataKey === 'omzet');
   const labaItem = payload.find((p) => p.dataKey === 'laba');
   const marginPct =
-    showMargin && omzetItem?.value
-      ? ((labaItem?.value / omzetItem.value) * 100).toFixed(1)
-      : null;
+    showMargin && omzetItem?.value ? ((labaItem?.value / omzetItem.value) * 100).toFixed(1) : null;
 
   return (
     <div className="min-w-44 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs shadow-lg">
-      {label && <p className="mb-2 border-b border-zinc-100 pb-1.5 font-semibold text-zinc-900">{label}</p>}
+      {label && (
+        <p className="mb-2 border-b border-zinc-100 pb-1.5 font-semibold text-zinc-900">{label}</p>
+      )}
       <div className="space-y-1.5">
         {payload.map((entry, idx) => (
           <div key={idx} className="flex items-center justify-between gap-4">

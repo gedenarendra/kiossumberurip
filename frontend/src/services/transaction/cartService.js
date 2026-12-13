@@ -7,17 +7,12 @@ export function filterPosItems(items, { search = '', category = 'Semua' }) {
   const searchQuery = search.trim().toLowerCase();
   return items.filter((item) => {
     if (!item.isActive) return false;
-    if (
-      category !== 'Semua' &&
-      item.category !== category &&
-      item.categoryName !== category
-    ) {
+    if (category !== 'Semua' && item.category !== category && item.categoryName !== category) {
       return false;
     }
     if (!searchQuery) return true;
     return (
-      item.name.toLowerCase().includes(searchQuery) ||
-      item.sku.toLowerCase().includes(searchQuery)
+      item.name.toLowerCase().includes(searchQuery) || item.sku.toLowerCase().includes(searchQuery)
     );
   });
 }
@@ -77,10 +72,7 @@ export function updateCartItemQty(cart, items, itemId, branchId, delta) {
 /**
  * Resolve active parts & service discount percentages for a customer type.
  */
-export function getDiscountRatesForCustomer(
-  customerType,
-  discountRule = DEFAULT_DISCOUNT_RULE
-) {
+export function getDiscountRatesForCustomer(customerType, discountRule = DEFAULT_DISCOUNT_RULE) {
   if (!customerType || customerType === 'umum' || discountRule?.isActive === false) {
     return { partsPercent: 0, servicePercent: 0 };
   }
@@ -94,11 +86,7 @@ export function getDiscountRatesForCustomer(
 /**
  * Calculate cart subtotal, split parts/service discount, and final total.
  */
-export function calculateCartTotals(
-  cartItems,
-  customerType,
-  discountRule = DEFAULT_DISCOUNT_RULE
-) {
+export function calculateCartTotals(cartItems, customerType, discountRule = DEFAULT_DISCOUNT_RULE) {
   let subtotal = 0;
   let partsSubtotal = 0;
   let serviceSubtotal = 0;
@@ -113,10 +101,7 @@ export function calculateCartTotals(
     }
   }
 
-  const { partsPercent, servicePercent } = getDiscountRatesForCustomer(
-    customerType,
-    discountRule
-  );
+  const { partsPercent, servicePercent } = getDiscountRatesForCustomer(customerType, discountRule);
   const partsDiscount = Math.round(partsSubtotal * (partsPercent / 100));
   const serviceDiscount = Math.round(serviceSubtotal * (servicePercent / 100));
   const discount = partsDiscount + serviceDiscount;

@@ -54,19 +54,6 @@ export function setBranchStock(items, itemId, branchId, nextQty) {
 }
 
 /**
- * Adjust physical stock by delta (clamped at 0) and return { nextItems, nextQty }.
- */
-export function stepBranchStock(items, itemId, branchId, delta) {
-  const targetItem = items.find((item) => item.id === itemId);
-  const current = Number(targetItem?.stockByBranch[branchId] ?? 0);
-  const nextQty = Math.max(0, current + delta);
-  return {
-    nextQty,
-    nextItems: setBranchStock(items, itemId, branchId, nextQty),
-  };
-}
-
-/**
  * Count active spareparts per stock risk status across visible branches.
  */
 export function computeStockRiskCounts(items, visibleBranches) {
@@ -74,7 +61,11 @@ export function computeStockRiskCounts(items, visibleBranches) {
   for (const item of items) {
     if (item.category === 'Jasa' || item.isActive === false) continue;
     for (const branch of visibleBranches) {
-      const risk = getStockRiskStatus(item.stockByBranch[branch.id] ?? 0, item.minStock, item.category);
+      const risk = getStockRiskStatus(
+        item.stockByBranch[branch.id] ?? 0,
+        item.minStock,
+        item.category
+      );
       counts[risk] += 1;
     }
   }

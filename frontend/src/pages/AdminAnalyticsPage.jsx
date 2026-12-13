@@ -68,9 +68,7 @@ export function AdminAnalyticsPage() {
                   aria-selected={active}
                   onClick={() => setTab(id)}
                   className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all sm:text-sm ${
-                    active
-                      ? 'bg-shell text-accent shadow-sm'
-                      : 'text-zinc-600 hover:text-zinc-900'
+                    active ? 'bg-shell text-accent shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -239,11 +237,7 @@ export function AdminAnalyticsPage() {
             <div>
               <p className="font-semibold">Gagal memuat data analitik</p>
               <p className="mt-0.5 text-xs text-red-700">
-                {error} — Pastikan backend aktif dan{' '}
-                <code className="rounded bg-red-100 px-1.5 py-0.5 font-mono">
-                  VITE_USE_MOCK_API=false
-                </code>
-                .
+                {error} — Pastikan server backend aktif dan dapat dihubungi.
               </p>
             </div>
           </div>

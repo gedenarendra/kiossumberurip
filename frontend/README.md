@@ -17,7 +17,7 @@ Aplikasi web Point of Sale (POS), manajemen inventaris multi-cabang (3 cabang), 
 # Install dependensi
 npm install
 
-# Jalankan mode pengembangan (pastikan VITE_USE_MOCK_API=true di .env untuk mode simulasi lokal)
+# Jalankan mode pengembangan (pastikan VITE_API_BASE_URL di .env mengarah ke server backend)
 npm run dev
 
 # Jalankan seluruh test suite
@@ -44,9 +44,10 @@ kiosUrip/
 │   │   │   ├── AnalyticsPrimitives.jsx  # Komponen kartu KPI, tooltip, badge margin, & skeleton
 │   │   │   ├── SalesAnalyticsTab.jsx    # Tab Penjualan (KPI, tren mingguan, kategori, pola harian)
 │   │   │   └── StockForecast.jsx        # Tabel rekomendasi restock & grafik prediksi permintaan
-│   │   ├── ChatbotWidget.jsx            # Panel asisten chatbot lokal mengambang
-│   │   ├── ReceiptModal.jsx             # Modal pratinjau & cetak ulang nota transaksi
+│   │   ├── chatbot/                     # Komponen UI asisten chatbot
+│   │   │   └── ChatbotWidget.jsx        # Panel asisten chatbot mengambang
 │   │   ├── common/                      # Komponen UI umum lintas halaman
+│   │   │   ├── ConfirmModal.jsx         # Dialog konfirmasi aksi final/destruktif
 │   │   │   ├── EmptyState.jsx           # Tampilan status kosong yang konsisten
 │   │   │   ├── ErrorBoundary.jsx        # Penangkap error runtime React
 │   │   │   ├── PageHeader.jsx           # Header standar tiap halaman
@@ -54,7 +55,7 @@ kiosUrip/
 │   │   │   ├── ProtectedRoute.jsx       # Guard autentikasi & otorisasi berbasis role
 │   │   │   └── SearchInput.jsx          # Input pencarian standar
 │   │   ├── layout/                      # Kerangka utama (app shell) & navigasi
-│   │   │   ├── GuideModal.jsx           # Modal panduan singkat & tombol Reset Data Simulasi
+│   │   │   ├── GuideModal.jsx           # Modal panduan singkat penggunaan aplikasi
 │   │   │   ├── Layout.jsx               # Sidebar, topbar, pemilih cabang aktif, & area konten
 │   │   │   └── SidebarNav.jsx           # Daftar tautan navigasi desktop & mobile
 │   │   ├── master/                      # Tab manajemen Master Data (Admin)
@@ -62,24 +63,24 @@ kiosUrip/
 │   │   │   ├── MasterCatalogTab.jsx     # CRUD katalog suku cadang & jasa
 │   │   │   ├── MasterCategoriesTab.jsx  # Tambah & toggle status kategori
 │   │   │   └── MasterDiscountTab.jsx    # Aturan diskon terpisah Suku Cadang & Jasa per tipe pelanggan
-│   │   └── pos/                         # Sub-komponen halaman Kasir (POS)
-│   │       ├── PosCartPanel.jsx         # Keranjang aktif, pemilih 4 tipe pelanggan, pembayaran, & checkout
-│   │       └── PosCatalogPanel.jsx      # Pencarian, filter kategori, grid item, & paginasi katalog POS
+│   │   ├── pos/                         # Sub-komponen halaman Kasir (POS)
+│   │   │   ├── PosCartPanel.jsx         # Keranjang aktif, pemilih 4 tipe pelanggan, pembayaran, & checkout
+│   │   │   └── PosCatalogPanel.jsx      # Pencarian, filter kategori, grid item, & paginasi katalog POS
+│   │   └── transactions/                # Komponen terkait transaksi & nota
+│   │       └── ReceiptModal.jsx         # Modal pratinjau & cetak ulang nota transaksi
 │   │
 │   ├── context/                         # Manajemen state global & persistensi storage
 │   │   ├── auth/
 │   │   │   ├── AuthContext.jsx          # State sesi login, user, dan manajemen cabang aktif
 │   │   │   └── authStorage.js           # Helper baca/tulis/hapus sesi & cabang di localStorage
 │   │   ├── store/
-│   │   │   ├── StoreContext.jsx         # State global katalog, stok, transaksi, restock, POS, & chat
-│   │   │   └── storeStorage.js          # Helper persistensi data simulasi & kunci localStorage
+│   │   │   └── StoreContext.jsx         # State global katalog, stok, transaksi, restock, & POS
 │   │   └── toast/
 │   │       ├── ToastContext.jsx         # State & API notifikasi toast (useToast)
 │   │       └── ToastList.jsx            # Tampilan UI daftar notifikasi toast
 │   │
-│   ├── data/                            # Konstanta konfigurasi & data awal simulasi
-│   │   ├── appConfig.js                 # Rute navigasi, metode bayar, tipe & batas diskon pelanggan
-│   │   └── mockData.js                  # Data awal cabang, user demo, katalog, transaksi, & draf restock
+│   ├── data/                            # Konstanta konfigurasi aplikasi
+│   │   └── appConfig.js                 # Rute navigasi, metode bayar, tipe & batas diskon pelanggan
 │   │
 │   ├── hooks/                           # React custom hooks (use*) untuk state & side-effect UI
 │   │   ├── analytics/

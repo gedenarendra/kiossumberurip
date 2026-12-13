@@ -3,11 +3,11 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 beforeEach(() => {
-  vi.stubEnv('VITE_USE_MOCK_API', 'true');
+  localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 afterEach(() => {
   cleanup();
-  localStorage.clear();
   vi.unstubAllEnvs();
 });

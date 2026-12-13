@@ -1,18 +1,18 @@
-import { useState } from "react";
-import { Receipt } from "lucide-react";
-import { useAuth } from "@/context/auth/AuthContext";
-import { useStore } from "@/context/store/StoreContext";
-import { useToast } from "@/context/toast/ToastContext";
-import { Layout } from "@/components/layout/Layout";
-import { PageHeader } from "@/components/common/PageHeader";
-import { SearchInput } from "@/components/common/SearchInput";
-import { EmptyState } from "@/components/common/EmptyState";
-import { ReceiptModal } from "@/components/ReceiptModal";
-import { PaginationBar } from "@/components/common/PaginationBar";
-import { usePagination } from "@/hooks/ui/usePagination";
-import { filterTransactions } from "@/services/transaction/transactionService";
-import { CUSTOMER_TYPES } from "@/data/appConfig";
-import { cn, formatRupiah } from "@/lib/utils";
+import { useState } from 'react';
+import { Receipt } from 'lucide-react';
+import { useAuth } from '@/context/auth/AuthContext';
+import { useStore } from '@/context/store/StoreContext';
+import { useToast } from '@/context/toast/ToastContext';
+import { Layout } from '@/components/layout/Layout';
+import { PageHeader } from '@/components/common/PageHeader';
+import { SearchInput } from '@/components/common/SearchInput';
+import { EmptyState } from '@/components/common/EmptyState';
+import { ReceiptModal } from '@/components/transactions/ReceiptModal';
+import { PaginationBar } from '@/components/common/PaginationBar';
+import { usePagination } from '@/hooks/ui/usePagination';
+import { filterTransactions } from '@/services/transaction/transactionService';
+import { CUSTOMER_TYPES } from '@/data/appConfig';
+import { cn, formatRupiah } from '@/lib/utils';
 
 const ITEMS_PER_PAGE = 7;
 
@@ -20,12 +20,12 @@ export function TransactionsPage() {
   const { activeBranch, user } = useAuth();
   const { transactions, cancelTransaction, hydrateTransactionDetail } = useStore();
   const toast = useToast();
-  const [search, setSearch] = useState("");
-  const [branchScope, setBranchScope] = useState("active");
+  const [search, setSearch] = useState('');
+  const [branchScope, setBranchScope] = useState('active');
   const [selectedReceipt, setSelectedReceipt] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
 
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === 'admin';
   const filteredTransactions = filterTransactions(transactions, {
     branchScope,
     activeBranchId: activeBranch?.id,
@@ -43,7 +43,7 @@ export function TransactionsPage() {
       const detailed = await hydrateTransactionDetail(trx, isAdmin);
       setSelectedReceipt(detailed);
     } catch (err) {
-      toast.error(err?.message || "Gagal memuat detail nota.");
+      toast.error(err?.message || 'Gagal memuat detail nota.');
       setSelectedReceipt(trx);
     }
   };
@@ -52,11 +52,9 @@ export function TransactionsPage() {
     setCancellingId(trx.id);
     try {
       await cancelTransaction(trx.id);
-      toast.info(
-        `Transaksi ${trx.invoiceNumber} dibatalkan dan stok dikembalikan.`,
-      );
+      toast.info(`Transaksi ${trx.invoiceNumber} dibatalkan dan stok dikembalikan.`);
     } catch (err) {
-      toast.error(err?.message || "Gagal membatalkan transaksi.");
+      toast.error(err?.message || 'Gagal membatalkan transaksi.');
     } finally {
       setCancellingId(null);
     }
@@ -73,32 +71,32 @@ export function TransactionsPage() {
               <div className="inline-flex gap-1 rounded-xl border border-light-outline-variant bg-light-surface-container p-1">
                 <button
                   type="button"
-                  aria-pressed={branchScope === "active"}
+                  aria-pressed={branchScope === 'active'}
                   onClick={() => {
-                    setBranchScope("active");
+                    setBranchScope('active');
                     resetPage();
                   }}
                   className={cn(
-                    "min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-                    branchScope === "active"
-                      ? "bg-shell text-on-shell"
-                      : "text-light-on-surface-variant hover:text-light-on-surface",
+                    'min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+                    branchScope === 'active'
+                      ? 'bg-shell text-on-shell'
+                      : 'text-light-on-surface-variant hover:text-light-on-surface'
                   )}
                 >
                   Cabang Aktif
                 </button>
                 <button
                   type="button"
-                  aria-pressed={branchScope === "all"}
+                  aria-pressed={branchScope === 'all'}
                   onClick={() => {
-                    setBranchScope("all");
+                    setBranchScope('all');
                     resetPage();
                   }}
                   className={cn(
-                    "min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-                    branchScope === "all"
-                      ? "bg-shell text-on-shell"
-                      : "text-light-on-surface-variant hover:text-light-on-surface",
+                    'min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+                    branchScope === 'all'
+                      ? 'bg-shell text-on-shell'
+                      : 'text-light-on-surface-variant hover:text-light-on-surface'
                   )}
                 >
                   Semua Cabang
@@ -143,12 +141,9 @@ export function TransactionsPage() {
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
                 {paginatedTransactions.map((trx) => {
-                  const isCancelled = trx.status === "Dibatalkan";
+                  const isCancelled = trx.status === 'Dibatalkan';
                   return (
-                    <tr
-                      key={trx.id}
-                      className="hover:bg-light-surface-container-low"
-                    >
+                    <tr key={trx.id} className="hover:bg-light-surface-container-low">
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-light-on-surface">
                         {trx.invoiceNumber}
                       </td>
@@ -156,12 +151,9 @@ export function TransactionsPage() {
                         {trx.branchName}
                       </td>
                       <td className="px-4 py-3 text-xs text-light-on-surface">
-                        <span className="font-semibold">
-                          {trx.customerName}
-                        </span>
+                        <span className="font-semibold">{trx.customerName}</span>
                         <span className="ml-1.5 rounded-full bg-light-surface-container px-2 py-0.5 text-[11px] font-medium text-light-on-surface-variant">
-                          {CUSTOMER_TYPES.find((c) => c.id === trx.customerType)
-                            ?.label || "Umum"}
+                          {CUSTOMER_TYPES.find((c) => c.id === trx.customerType)?.label || 'Umum'}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-xs text-light-on-surface-variant">
@@ -170,21 +162,21 @@ export function TransactionsPage() {
                       <td className="px-4 py-3 text-xs">
                         <span
                           className={cn(
-                            "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                            'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
                             isCancelled
-                              ? "bg-light-error-container text-light-on-error-container"
-                              : "bg-success-container text-on-success-container",
+                              ? 'bg-light-error-container text-light-on-error-container'
+                              : 'bg-success-container text-on-success-container'
                           )}
                         >
-                          {trx.status || "Selesai"}
+                          {trx.status || 'Selesai'}
                         </span>
                       </td>
                       <td
                         className={cn(
-                          "px-4 py-3 text-right font-semibold tabular-nums",
+                          'px-4 py-3 text-right font-semibold tabular-nums',
                           isCancelled
-                            ? "text-light-on-surface-variant line-through"
-                            : "text-light-on-surface",
+                            ? 'text-light-on-surface-variant line-through'
+                            : 'text-light-on-surface'
                         )}
                       >
                         {formatRupiah(trx.total)}
@@ -206,7 +198,7 @@ export function TransactionsPage() {
                               aria-label={`Batalkan ${trx.invoiceNumber}`}
                               className="min-h-9 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100 disabled:opacity-40"
                             >
-                              {cancellingId === trx.id ? "Membatalkan..." : "Batalkan"}
+                              {cancellingId === trx.id ? 'Membatalkan...' : 'Batalkan'}
                             </button>
                           )}
                         </div>
@@ -228,10 +220,7 @@ export function TransactionsPage() {
         )}
       </div>
 
-      <ReceiptModal
-        transaction={selectedReceipt}
-        onClose={() => setSelectedReceipt(null)}
-      />
+      <ReceiptModal transaction={selectedReceipt} onClose={() => setSelectedReceipt(null)} />
     </Layout>
   );
 }

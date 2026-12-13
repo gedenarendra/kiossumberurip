@@ -61,7 +61,11 @@ export function AdminInventoryPage() {
     <Layout>
       <div className="space-y-5">
         <PageHeader
-          title={activeBranch ? `Inventaris ${activeBranch.address || activeBranch.name}` : 'Inventaris Cabang'}
+          title={
+            activeBranch
+              ? `Inventaris ${activeBranch.address || activeBranch.name}`
+              : 'Inventaris Cabang'
+          }
           description="Pantau dan sesuaikan stok fisik suku cadang pada cabang yang sedang aktif di navbar."
         />
 

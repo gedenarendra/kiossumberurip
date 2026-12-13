@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Store } from 'lucide-react';
 import { useAuth } from '@/context/auth/AuthContext';
@@ -7,12 +7,11 @@ import { useToast } from '@/context/toast/ToastContext';
 import { Layout } from '@/components/layout/Layout';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
-import { ReceiptModal } from '@/components/ReceiptModal';
+import { ReceiptModal } from '@/components/transactions/ReceiptModal';
 import { PosCatalogPanel } from '@/components/pos/PosCatalogPanel';
 import { PosCartPanel } from '@/components/pos/PosCartPanel';
 import { usePagination } from '@/hooks/ui/usePagination';
 import { usePosBackendSync } from '@/hooks/pos/usePosBackendSync';
-import { isMockApiEnabled } from '@/services/auth/sessionHelpers';
 import {
   calculateCartTotals,
   computePaymentSummary,
@@ -22,12 +21,11 @@ import {
   validatePosCheckout,
 } from '@/services/transaction/cartService';
 import { CUSTOMER_TYPES } from '@/data/appConfig';
-import { formatRupiah } from '@/lib/utils';
+import { formatRupiah, makeUuid } from '@/lib/utils';
 
 const POS_ITEMS_PER_PAGE = 6;
 
 export function PosPage() {
-  const isMockMode = isMockApiEnabled();
   const { user, activeBranch } = useAuth();
   const {
     items,
@@ -64,12 +62,18 @@ export function PosPage() {
   };
 
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [isSubmittingTransaction, setIsSubmittingTransaction] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState(null);
+  const isSubmittingRef = useRef(false);
+  const idempotencyKeyRef = useRef(null);
 
   const { customerId, customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
 
+  useEffect(() => {
+    idempotencyKeyRef.current = null;
+  }, [cart, activeBranch?.id, customerType, paymentMethod, paidAmountInput]);
+
   const { backendProductIds, backendQuote } = usePosBackendSync({
-    isMockMode,
     categoryFilter,
     search,
     cart,
@@ -83,12 +87,10 @@ export function PosPage() {
   const filteredItems = backendProductIds
     ? items.filter((item) => item.isActive && backendProductIds.has(String(item.id)))
     : localFilteredItems;
-  const {
-    currentPage,
-    setPage,
-    resetPage,
-    paginatedItems,
-  } = usePagination(filteredItems, POS_ITEMS_PER_PAGE);
+  const { currentPage, setPage, resetPage, paginatedItems } = usePagination(
+    filteredItems,
+    POS_ITEMS_PER_PAGE
+  );
 
   const localTotals = calculateCartTotals(cart, customerType, discountRule);
   const totals = reconcilePosTotals(localTotals, backendQuote);
@@ -131,10 +133,26 @@ export function PosPage() {
       toast.error(errorMsg);
       return;
     }
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = makeUuid();
+    }
     setConfirmOpen(true);
   };
 
+  const handleCancelConfirm = () => {
+    if (isSubmittingRef.current) return;
+    idempotencyKeyRef.current = null;
+    setConfirmOpen(false);
+  };
+
   const handleConfirmCreate = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    setIsSubmittingTransaction(true);
+
+    const idempotencyKey = idempotencyKeyRef.current || makeUuid();
+    idempotencyKeyRef.current = idempotencyKey;
+
     try {
       const created = await createTransaction({
         branchId,
@@ -146,13 +164,18 @@ export function PosPage() {
         paymentMethod,
         paidAmount: paymentMethod === 'Tunai' ? Number(paidAmountInput) : totals.total,
         cartItems: cart,
+        idempotencyKey,
       });
+      idempotencyKeyRef.current = null;
       setConfirmOpen(false);
       setActiveReceipt(created);
       toast.success(`Nota ${created.invoiceNumber} berhasil disimpan.`);
     } catch (err) {
       setConfirmOpen(false);
       toast.error(err?.message || 'Gagal menyimpan transaksi.');
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmittingTransaction(false);
     }
   };
 
@@ -239,8 +262,9 @@ export function PosPage() {
         ]}
         confirmLabel="Ya, Buat Nota"
         cancelLabel="Batal"
+        isLoading={isSubmittingTransaction}
         onConfirm={handleConfirmCreate}
-        onCancel={() => setConfirmOpen(false)}
+        onCancel={handleCancelConfirm}
       />
 
       <ReceiptModal transaction={activeReceipt} onClose={() => setActiveReceipt(null)} />

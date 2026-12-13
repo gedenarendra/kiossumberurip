@@ -138,7 +138,11 @@ function pickNumber(obj, keys) {
 /**
  * Normalize backend /dashboard/summary payload into the frontend KPI & breakdown shape.
  */
-export function mapBackendDashboardSummary(backendSummary, branches = [], selectedBranchId = 'all') {
+export function mapBackendDashboardSummary(
+  backendSummary,
+  branches = [],
+  selectedBranchId = 'all'
+) {
   if (!backendSummary) return null;
 
   const rawKpi = backendSummary.kpi;
@@ -165,7 +169,12 @@ export function mapBackendDashboardSummary(backendSummary, branches = [], select
       criticalCount: 0,
     };
     branchMap.set(String(branch.id), entry);
-    branchByName.set(String(branch.name || '').trim().toLowerCase(), entry);
+    branchByName.set(
+      String(branch.name || '')
+        .trim()
+        .toLowerCase(),
+      entry
+    );
   }
 
   for (const row of branchRows) {
@@ -174,7 +183,8 @@ export function mapBackendDashboardSummary(backendSummary, branches = [], select
       row.branch_name ?? row.branchName ?? row.cabang ?? row.nama_cabang ?? ''
     ).trim();
 
-    let current = (rowId && branchMap.get(rowId)) || (rowName && branchByName.get(rowName.toLowerCase()));
+    let current =
+      (rowId && branchMap.get(rowId)) || (rowName && branchByName.get(rowName.toLowerCase()));
     if (!current) {
       const fallbackId = rowId || rowName;
       if (!fallbackId) continue;
@@ -194,10 +204,17 @@ export function mapBackendDashboardSummary(backendSummary, branches = [], select
   }
 
   const alerts = rawAlerts
-    .filter((a) => selectedBranchId === 'all' || String(a.branch_id ?? a.branchId) === String(selectedBranchId))
+    .filter(
+      (a) =>
+        selectedBranchId === 'all' || String(a.branch_id ?? a.branchId) === String(selectedBranchId)
+    )
     .map((a, idx) => {
       const riskRaw = String(a.risiko_stok ?? a.risk ?? 'waspada').toLowerCase();
-      const risk = riskRaw.includes('kritis') ? 'kritis' : riskRaw.includes('waspada') ? 'waspada' : 'aman';
+      const risk = riskRaw.includes('kritis')
+        ? 'kritis'
+        : riskRaw.includes('waspada')
+          ? 'waspada'
+          : 'aman';
       return {
         id: `${a.product_id || a.sku || idx}-${a.branch_id || idx}`,
         itemName: a.product_name || a.itemName || 'Produk',
@@ -218,11 +235,13 @@ export function mapBackendDashboardSummary(backendSummary, branches = [], select
   }
 
   const branchBreakdown = Array.from(branchMap.values());
-  const scopedBranch =
-    selectedBranchId === 'all' ? null : branchMap.get(String(selectedBranchId));
+  const scopedBranch = selectedBranchId === 'all' ? null : branchMap.get(String(selectedBranchId));
 
   const branchRevenueSum = branchBreakdown.reduce((sum, b) => sum + b.revenue, 0);
-  const categoryRevenueSum = categoryRows.reduce((sum, row) => sum + pickNumber(row, REVENUE_KEYS), 0);
+  const categoryRevenueSum = categoryRows.reduce(
+    (sum, row) => sum + pickNumber(row, REVENUE_KEYS),
+    0
+  );
   const branchCountSum = branchBreakdown.reduce((sum, b) => sum + b.trxCount, 0);
 
   const kpiRevenue = pickNumber(kpi, REVENUE_KEYS);

@@ -99,10 +99,7 @@ export function mapBackendCatalogItems(
     };
   };
 
-  return [
-    ...products.map((p) => mapRow(p, false)),
-    ...services.map((s) => mapRow(s, true)),
-  ];
+  return [...products.map((p) => mapRow(p, false)), ...services.map((s) => mapRow(s, true))];
 }
 
 export function mapBackendDiscountRules(data) {
@@ -133,8 +130,12 @@ export function mapBackendTransaction(raw, branches = []) {
   const matchedBranch = branches.find((b) => String(b.id) === String(branchId));
   const totals = raw.totals || {};
   const subtotal = Number(raw.grossAmount ?? totals.grossAmount ?? 0);
-  const discount = Number(raw.discountAmount ?? totals.totalDiscountAmount ?? totals.discountAmount ?? 0);
-  const total = Number(raw.netAmount ?? totals.amountDue ?? totals.netAmount ?? subtotal - discount);
+  const discount = Number(
+    raw.discountAmount ?? totals.totalDiscountAmount ?? totals.discountAmount ?? 0
+  );
+  const total = Number(
+    raw.netAmount ?? totals.amountDue ?? totals.netAmount ?? subtotal - discount
+  );
 
   return {
     id: raw.transactionId || raw.id,
@@ -158,8 +159,7 @@ export function mapBackendTransaction(raw, branches = []) {
           discountAmount:
             item.discountAmount !== undefined ? Number(item.discountAmount) : undefined,
           subtotal: Number(item.lineNet ?? item.lineGross ?? 0),
-          costSubtotal:
-            item.costSubtotal !== undefined ? Number(item.costSubtotal) : undefined,
+          costSubtotal: item.costSubtotal !== undefined ? Number(item.costSubtotal) : undefined,
           profit: item.profit !== undefined ? Number(item.profit) : undefined,
         }))
       : [],
@@ -190,7 +190,7 @@ export function mapBackendRestockDraft(raw, branches = []) {
     sku: raw.productId ?? raw.product_id,
     itemName: raw.productName ?? raw.product_name ?? '',
     qty: Number(raw.proposedQty ?? raw.proposed_qty ?? 0),
-    supplier: 'Pemasok Terdaftar',
+    supplier: raw.supplierName ?? raw.supplier_name ?? raw.supplier ?? 'Pemasok Terdaftar',
     note: '',
     status: raw.status || 'draft',
     createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),

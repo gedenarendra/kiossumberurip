@@ -9,9 +9,7 @@ export function PageHeader({ title, description, topContent, actions }) {
         <h1 className="font-headline text-2xl font-bold tracking-tight text-light-on-surface">
           {title}
         </h1>
-        {description && (
-          <p className="mt-1 text-sm text-light-on-surface-variant">{description}</p>
-        )}
+        {description && <p className="mt-1 text-sm text-light-on-surface-variant">{description}</p>}
       </div>
       {actions && <div className="shrink-0">{actions}</div>}
     </div>

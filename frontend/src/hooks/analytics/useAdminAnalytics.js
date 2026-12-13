@@ -42,7 +42,7 @@ export function useAdminAnalytics() {
 
   const handleFilterChange = useCallback(
     (key) => (e) => setFilter((prev) => ({ ...prev, [key]: e.target.value })),
-    [],
+    []
   );
 
   const resetFilter = useCallback(() => setFilter(initialFilter), [initialFilter]);

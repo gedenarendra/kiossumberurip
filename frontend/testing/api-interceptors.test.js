@@ -1,9 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  apiClient,
-  setActiveBranchRequiredHandler,
-  setUnauthorizedHandler,
-} from '@/lib/api';
+import { apiClient, setActiveBranchRequiredHandler, setUnauthorizedHandler } from '@/lib/api';
 import { saveStoredToken } from '@/context/auth/authStorage';
 import { cn } from '@/lib/utils';
 
@@ -34,7 +30,7 @@ describe('API Interceptors & Utility Tests', () => {
     setActiveBranchRequiredHandler(on428);
 
     await expect(
-      responseRejected({ response: { status: 401, data: { error: { message: 'Token expired' } } } }),
+      responseRejected({ response: { status: 401, data: { error: { message: 'Token expired' } } } })
     ).rejects.toMatchObject({ statusCode: 401, message: 'Token expired' });
     expect(on401).toHaveBeenCalledTimes(1);
 
@@ -44,7 +40,7 @@ describe('API Interceptors & Utility Tests', () => {
           status: 428,
           data: { error: { code: 'ACTIVE_BRANCH_REQUIRED', message: 'Pilih cabang' } },
         },
-      }),
+      })
     ).rejects.toMatchObject({ statusCode: 428, code: 'ACTIVE_BRANCH_REQUIRED' });
     expect(on428).toHaveBeenCalledTimes(1);
   });

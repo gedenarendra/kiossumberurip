@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { INITIAL_ITEMS } from '@/data/mockData';
 import { apiClient } from '@/lib/api';
-import { renderApp, seedSession } from './testUtils';
+import { mockBackendApi, renderApp, seedSession, TEST_ITEMS } from './testUtils';
 
 describe('Feature: Master Data Katalog', () => {
   beforeEach(() => {
-    vi.stubEnv('VITE_USE_MOCK_API', 'true');
+    mockBackendApi({ role: 'admin' });
   });
 
   it('adds new catalog item, edits existing item, and toggles active status', async () => {
@@ -15,7 +14,9 @@ describe('Feature: Master Data Katalog', () => {
     seedSession('admin');
     renderApp(['/admin/master']);
 
-    fireEvent.change(await screen.findByLabelText(/kode sku/i), { target: { value: 'OLI-YAM-08' } });
+    fireEvent.change(await screen.findByLabelText(/kode sku/i), {
+      target: { value: 'OLI-YAM-08' },
+    });
     fireEvent.change(screen.getByLabelText(/nama barang \/ jasa/i), {
       target: { value: 'Oli Yamalube Matic 0.8L' },
     });
@@ -45,7 +46,9 @@ describe('Feature: Master Data Katalog', () => {
     expect(screen.getByText(/sku dan nama barang\/jasa wajib diisi/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/kode sku/i), { target: { value: 'OLI-MPX2-08' } });
-    fireEvent.change(screen.getByLabelText(/nama barang \/ jasa/i), { target: { value: 'Duplikat' } });
+    fireEvent.change(screen.getByLabelText(/nama barang \/ jasa/i), {
+      target: { value: 'Duplikat' },
+    });
     fireEvent.change(screen.getByLabelText(/harga jual/i), { target: { value: '10000' } });
     await user.click(await screen.findByRole('button', { name: /simpan ke katalog/i }));
     expect(screen.getByText(/sku oli-mpx2-08 sudah terdaftar/i)).toBeInTheDocument();
@@ -98,14 +101,23 @@ describe('Feature: Master Data Katalog', () => {
 
   it('paginates Master Data tables at 7 items per page with Halaman 2, Sebelumnya, and Berikutnya', async () => {
     const user = userEvent.setup();
+    const paginatedItems = Array.from({ length: 10 }, (_, idx) => ({
+      ...TEST_ITEMS[0],
+      id: `SKU-${String(idx + 1).padStart(4, '0')}`,
+      sku: `SKU-${String(idx + 1).padStart(4, '0')}`,
+      name: `Item Katalog ${idx + 1}`,
+    }));
+    mockBackendApi({ role: 'admin', items: paginatedItems });
     seedSession('admin');
     renderApp(['/admin/master']);
 
-    const total = INITIAL_ITEMS.length;
+    const total = paginatedItems.length;
     const page2End = Math.min(14, total);
     const page2Count = page2End - 7;
 
-    expect(await screen.findByText(new RegExp(`menampilkan 1–7 dari ${total} item katalog`, 'i'))).toBeInTheDocument();
+    expect(
+      await screen.findByText(new RegExp(`menampilkan 1–7 dari ${total} item katalog`, 'i'))
+    ).toBeInTheDocument();
     const tbody = screen.getByRole('table').querySelector('tbody');
     expect(within(tbody).getAllByRole('row')).toHaveLength(7);
 
@@ -116,7 +128,9 @@ describe('Feature: Master Data Katalog', () => {
     expect(within(tbody).getAllByRole('row')).toHaveLength(page2Count);
 
     await user.click(screen.getByRole('button', { name: /sebelumnya/i }));
-    expect(await screen.findByText(new RegExp(`menampilkan 1–7 dari ${total} item katalog`, 'i'))).toBeInTheDocument();
+    expect(
+      await screen.findByText(new RegExp(`menampilkan 1–7 dari ${total} item katalog`, 'i'))
+    ).toBeInTheDocument();
     expect(within(tbody).getAllByRole('row')).toHaveLength(7);
   });
 
@@ -126,7 +140,7 @@ describe('Feature: Master Data Katalog', () => {
 
     const customItems = [
       {
-        ...INITIAL_ITEMS[0],
+        ...TEST_ITEMS[0],
         id: 'ACC-0001',
         sku: 'ACC-0001',
         name: 'Busi NGK',
@@ -136,14 +150,14 @@ describe('Feature: Master Data Katalog', () => {
         minStock: 5,
       },
     ];
-    localStorage.setItem('ksu_mock_items_v1', JSON.stringify(customItems));
-    localStorage.setItem(
-      'ksu_mock_categories_v1',
-      JSON.stringify([
+    mockBackendApi({
+      role: 'admin',
+      items: customItems,
+      categories: [
         { id: 'cat-1', name: 'Aksesoris', isActive: true },
         { id: 'cat-2', name: 'Jasa servis', isActive: true },
-      ])
-    );
+      ],
+    });
 
     renderApp(['/admin/master']);
 
@@ -172,13 +186,24 @@ describe('Feature: Master Data Katalog', () => {
         return Promise.resolve({
           data: {
             success: true,
-            data: { user: { user_id: 1, username: 'admin', full_name: 'Admin', role: 'admin', active_branch_id: 'BR01' } },
+            data: {
+              user: {
+                user_id: 1,
+                username: 'admin',
+                full_name: 'Admin',
+                role: 'admin',
+                active_branch_id: 'BR01',
+              },
+            },
           },
         });
       }
       if (url === '/branches') {
         return Promise.resolve({
-          data: { success: true, data: [{ branch_id: 'BR01', branch_name: 'Padang Kerta', is_active: true }] },
+          data: {
+            success: true,
+            data: [{ branch_id: 'BR01', branch_name: 'Padang Kerta', is_active: true }],
+          },
         });
       }
       if (url === '/catalog/bootstrap') {
@@ -187,7 +212,16 @@ describe('Feature: Master Data Katalog', () => {
             success: true,
             data: {
               categories: { master: [] },
-              products: [{ product_id: 'ACC-0001', product_name: 'Busi NGK', category_name: 'Aksesoris', selling_price: 25000, minimum_stock: 5, is_active: true }],
+              products: [
+                {
+                  product_id: 'ACC-0001',
+                  product_name: 'Busi NGK',
+                  category_name: 'Aksesoris',
+                  selling_price: 25000,
+                  minimum_stock: 5,
+                  is_active: true,
+                },
+              ],
               services: [],
               inventory: [],
             },
@@ -197,7 +231,6 @@ describe('Feature: Master Data Katalog', () => {
       return Promise.resolve({ data: { success: true, data: [] } });
     });
 
-    vi.stubEnv('VITE_USE_MOCK_API', 'false');
     localStorage.setItem('ksu_auth_token', 'fake-token');
 
     renderApp(['/admin/master']);

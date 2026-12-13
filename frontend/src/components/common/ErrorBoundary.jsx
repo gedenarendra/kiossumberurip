@@ -1,20 +1,20 @@
-import { Component } from "react";
+import { Component } from 'react';
 
 export class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, errorMessage: "" };
+    this.state = { hasError: false, errorMessage: '' };
   }
 
   static getDerivedStateFromError(error) {
     return {
       hasError: true,
-      errorMessage: error?.message || "",
+      errorMessage: error?.message || '',
     };
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error("[ErrorBoundary]", error, errorInfo?.componentStack);
+    console.error('[ErrorBoundary]', error, errorInfo?.componentStack);
   }
 
   render() {
@@ -26,9 +26,7 @@ export class ErrorBoundary extends Component {
           className="flex min-h-screen items-center justify-center bg-stone-50 p-4 text-zinc-900"
         >
           <div className="w-full max-w-md rounded-lg border border-red-300 bg-white p-6">
-            <h1 className="text-lg font-bold text-zinc-900">
-              Terjadi Gangguan Tampilan
-            </h1>
+            <h1 className="text-lg font-bold text-zinc-900">Terjadi Gangguan Tampilan</h1>
             <p className="mt-2 text-sm text-zinc-600">
               Terjadi kendala saat memuat tampilan. Silakan muat ulang halaman.
             </p>

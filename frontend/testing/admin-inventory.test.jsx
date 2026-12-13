@@ -1,35 +1,31 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { INITIAL_ITEMS } from '@/data/mockData';
-import { renderApp, seedSession } from './testUtils';
+import { mockBackendApi, renderApp, seedSession, TEST_ITEMS } from './testUtils';
 
 describe('Feature: Inventaris 3 Cabang', () => {
-  beforeEach(() => {
-    vi.stubEnv('VITE_USE_MOCK_API', 'true');
-  });
-
   it('filters by risk status and adjusts branch stock', async () => {
+    mockBackendApi({ role: 'admin' });
     const user = userEvent.setup();
     seedSession('admin');
     renderApp(['/admin/inventory']);
 
     await user.selectOptions(await screen.findByLabelText(/cabang aktif/i), '3');
     await user.click(screen.getByRole('button', { name: 'kritis' }));
-    expect(screen.getByText('Oli Mesin AHM MPX2 0.8L')).toBeInTheDocument();
+    expect(await screen.findByText('Oli Mesin AHM MPX2 0.8L')).toBeInTheDocument();
 
     const plusBtn = screen.getByLabelText(/tambah stok oli mesin ahm mpx2 0\.8l di paye/i);
     await user.click(plusBtn);
-    expect(screen.getByText(/diperbarui menjadi 4 botol/i)).toBeInTheDocument();
+    expect(await screen.findByText(/diperbarui menjadi 3 pcs/i)).toBeInTheDocument();
   });
 
   it('paginates spareparts to 7 items per page with Sebelumnya/Berikutnya and page buttons', async () => {
     const user = userEvent.setup();
     seedSession('admin');
 
-    const baseSpareparts = INITIAL_ITEMS.filter((i) => i.category !== 'Jasa');
+    const baseSpareparts = TEST_ITEMS.filter((i) => i.category !== 'Jasa');
     const extraSpareparts = Array.from({ length: 9 - baseSpareparts.length }, (_, idx) => ({
-      id: `itm-extra-${idx + 1}`,
+      id: `EXT-00${idx + 1}`,
       sku: `EXT-00${idx + 1}`,
       name: `Suku Cadang Ekstra ${idx + 1}`,
       category: 'Suku Cadang',
@@ -39,7 +35,7 @@ describe('Feature: Inventaris 3 Cabang', () => {
       isActive: true,
       stockByBranch: { 1: 10, 2: 10, 3: 10 },
     }));
-    localStorage.setItem('ksu_mock_items_v1', JSON.stringify([...INITIAL_ITEMS, ...extraSpareparts]));
+    mockBackendApi({ role: 'admin', items: [...TEST_ITEMS, ...extraSpareparts] });
 
     renderApp(['/admin/inventory']);
 
@@ -63,6 +59,7 @@ describe('Feature: Inventaris 3 Cabang', () => {
   });
 
   it('filters risk summary counts and table columns by active navbar branch', async () => {
+    mockBackendApi({ role: 'admin' });
     const user = userEvent.setup();
     seedSession('admin');
     renderApp(['/admin/inventory']);
@@ -72,11 +69,17 @@ describe('Feature: Inventaris 3 Cabang', () => {
 
     const table = screen.getByRole('table');
     expect(within(table).getByRole('columnheader', { name: /paye/i })).toBeInTheDocument();
-    expect(within(table).queryByRole('columnheader', { name: /padang kerta/i })).not.toBeInTheDocument();
-    expect(within(table).queryByRole('columnheader', { name: /jl\. nenas/i })).not.toBeInTheDocument();
+    expect(
+      within(table).queryByRole('columnheader', { name: /padang kerta/i })
+    ).not.toBeInTheDocument();
+    expect(
+      within(table).queryByRole('columnheader', { name: /jl\. nenas/i })
+    ).not.toBeInTheDocument();
 
-    const sparepartsCount = INITIAL_ITEMS.filter((i) => i.category !== 'Jasa').length;
-    const slotTexts = screen.getAllByText(/\d+ Slot/).map((el) => Number.parseInt(el.textContent, 10));
+    const sparepartsCount = TEST_ITEMS.filter((i) => i.category !== 'Jasa').length;
+    const slotTexts = screen
+      .getAllByText(/\d+ Slot/)
+      .map((el) => Number.parseInt(el.textContent, 10));
     const totalSlots = slotTexts.reduce((sum, n) => sum + n, 0);
     expect(totalSlots).toBe(sparepartsCount);
   });

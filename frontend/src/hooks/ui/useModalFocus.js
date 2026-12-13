@@ -57,7 +57,10 @@ export function useModalFocus(isOpen, onClose) {
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      if (previousFocusRef.current?.isConnected && typeof previousFocusRef.current.focus === 'function') {
+      if (
+        previousFocusRef.current?.isConnected &&
+        typeof previousFocusRef.current.focus === 'function'
+      ) {
         previousFocusRef.current.focus();
       }
     };

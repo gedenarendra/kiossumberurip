@@ -2,7 +2,7 @@ import axios from 'axios';
 import { HTTP_STATUS_MESSAGES } from '@/data/appConfig';
 import { loadStoredToken } from '@/context/auth/authStorage';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 let onUnauthorizedCallback = null;
 let onActiveBranchRequiredCallback = null;

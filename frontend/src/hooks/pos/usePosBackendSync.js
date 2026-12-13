@@ -1,20 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { calculateDiscountsApi, fetchProductsApi } from '@/services/api/backendServices';
 
-export function usePosBackendSync({
-  isMockMode,
-  categoryFilter,
-  search,
-  cart,
-  customerType,
-  customerId,
-}) {
+export function usePosBackendSync({ categoryFilter, search, cart, customerType, customerId }) {
   const [backendProductIds, setBackendProductIds] = useState(null);
   const [backendQuote, setBackendQuote] = useState(null);
   const prevSearchRef = useRef(search);
 
-  const shouldFetchProducts = !isMockMode && !(categoryFilter === 'Semua' && !search.trim());
-  const shouldFetchQuote = !isMockMode && cart.length > 0;
+  const shouldFetchProducts = !(categoryFilter === 'Semua' && !search.trim());
+  const shouldFetchQuote = cart.length > 0;
 
   useEffect(() => {
     const searchChanged = prevSearchRef.current !== search;

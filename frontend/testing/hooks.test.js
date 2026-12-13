@@ -1,297 +1,185 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  INITIAL_CATEGORIES,
-  INITIAL_DISCOUNT_RULE,
-  INITIAL_ITEMS,
-  INITIAL_RESTOCK_DRAFTS,
-  INITIAL_TRANSACTIONS,
-} from '@/data/mockData';
-import {
-  DEFAULT_BRANCHES,
-  getNavItemsForRole,
-  sanitizeStoredUser,
-} from '@/services/auth/sessionHelpers';
+import { describe, it, expect, vi } from 'vitest';
+import { apiClient } from '@/lib/api';
+import { DEFAULT_DISCOUNT_RULE } from '@/data/appConfig';
+import { getNavItemsForRole, sanitizeStoredUser } from '@/services/auth/sessionHelpers';
 import { authenticateUser, resolveActiveBranch } from '@/services/auth/authService';
 import {
+  computeStockRiskCounts,
   filterInventorySpareparts,
   getStockRiskStatus,
   setBranchStock,
-  stepBranchStock,
 } from '@/services/catalog/stockService';
-import { createCatalogItem, editCatalogItem } from '@/services/catalog/itemService';
+import { getDefaultUnitForCategory, isServiceCategory } from '@/services/catalog/itemService';
+import { editCategory } from '@/services/catalog/categoryBranchService';
 import {
-  createBranch,
-  createCategory,
-  editBranch,
-  editCategory,
-} from '@/services/catalog/categoryBranchService';
-import { normalizeDiscountRule } from '@/services/catalog/discountService';
+  normalizeDiscountRule,
+  validateCategoryDiscountLimits,
+} from '@/services/catalog/discountService';
 import {
   addItemToCart,
   calculateCartTotals,
+  computePaymentSummary,
   filterPosItems,
+  getCatalogItemMeta,
   getDiscountRatesForCustomer,
   updateCartItemQty,
+  validatePosCheckout,
 } from '@/services/transaction/cartService';
-import {
-  cancelTransactionById,
-  filterTransactions,
-  processTransaction,
-} from '@/services/transaction/transactionService';
+import { filterTransactions } from '@/services/transaction/transactionService';
 import {
   computeBranchBreakdown,
   computeDashboardSummary,
 } from '@/services/transaction/dashboardService';
-import { advanceRestockDraft, buildRestockDraft } from '@/services/restock/restockService';
-import { generateChatbotReply } from '@/services/chatbot/chatbotService';
+import { filterSparepartItems, getRestockActionFlags } from '@/services/restock/restockService';
+import { mapConversationMessageToUi } from '@/services/chatbot/chatbotService';
+import { TEST_BRANCHES, TEST_CATEGORIES, TEST_ITEMS, TEST_TRANSACTIONS } from './testUtils';
 
-describe('Hooks: Best Case, Edge Case, Worst Case & Data Validation', () => {
-  beforeEach(() => {
-    vi.stubEnv('VITE_USE_MOCK_API', 'true');
-  });
-
-  it('authHooks: best/worst/edge cases for auth, branch switch, and role nav', async () => {
+describe('Services: Best Case, Edge Case, Worst Case & Data Validation', () => {
+  it('authService & sessionHelpers: best/worst/edge cases for auth, branch switch, and role nav', async () => {
     expect(sanitizeStoredUser(null)).toBeNull();
     expect(sanitizeStoredUser({ role: 'superadmin' })).toBeNull();
     expect(getNavItemsForRole('cashier').map((n) => n.key)).toEqual(['pos', 'transactions']);
     expect(getNavItemsForRole('admin')).toHaveLength(7);
 
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: {
+        data: {
+          token: 'jwt-123',
+          user: {
+            user_id: 1,
+            username: 'kasir01',
+            full_name: 'Kasir 01',
+            role: 'cashier',
+            active_branch_id: 1,
+          },
+        },
+      },
+    });
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: { data: [{ branch_id: 1, branch_name: 'Padang Kerta', is_active: true }] },
+    });
+
     const session = await authenticateUser({ username: 'kasir01', password: 'password123' });
     expect(session.user.role).toBe('cashier');
+    expect(session.accessToken).toBe('jwt-123');
 
     await expect(authenticateUser({ username: '', password: '' })).rejects.toMatchObject({
       statusCode: 400,
     });
-    await expect(resolveActiveBranch(999, DEFAULT_BRANCHES)).rejects.toMatchObject({
-      statusCode: 404,
+    await expect(resolveActiveBranch('', TEST_BRANCHES)).rejects.toMatchObject({
+      statusCode: 400,
     });
   });
 
-  it('catalogHooks: best/edge/worst cases for risk, CRUD, filtering, and stock clamping', () => {
+  it('stockService & itemService: risk, filtering, category helpers, and stock validation', () => {
     expect(getStockRiskStatus(2, 10, 'Suku Cadang')).toBe('kritis');
     expect(getStockRiskStatus(8, 10, 'Suku Cadang')).toBe('waspada');
     expect(getStockRiskStatus(20, 10, 'Suku Cadang')).toBe('aman');
     expect(getStockRiskStatus(0, 0, 'Jasa')).toBe('aman');
 
-    const { newItem, nextItems } = createCatalogItem(INITIAL_ITEMS, {
-      sku: 'test-sku',
-      name: 'Test Oli',
-      category: 'Suku Cadang',
-      unit: 'Botol',
-      price: 50000,
-      minStock: 5,
-      initialStock: 10,
-    });
-    expect(newItem.sku).toBe('TEST-SKU');
+    expect(() => setBranchStock(TEST_ITEMS, 'OLI-MPX2-08', 1, -1)).toThrow(/angka bulat/i);
+    const updated = setBranchStock(TEST_ITEMS, 'OLI-MPX2-08', 1, 0);
+    expect(updated.find((i) => i.id === 'OLI-MPX2-08').stockByBranch[1]).toBe(0);
 
-    // Worst case: duplicate SKU on create & edit
-    expect(() =>
-      createCatalogItem(nextItems, {
-        sku: 'TEST-SKU',
-        name: 'Duplicate',
-        category: 'Suku Cadang',
-        price: 10000,
-      })
-    ).toThrow(/sudah terdaftar/i);
-
-    const edited = editCatalogItem(nextItems, newItem.id, { price: 60000 });
-    expect(edited.find((i) => i.id === newItem.id).price).toBe(60000);
-
-    // Edge case: stepBranchStock clamps at 0 (never negative)
-    const zeroed = setBranchStock(edited, newItem.id, 1, 0);
-    const { nextQty } = stepBranchStock(zeroed, newItem.id, 1, -1);
-    expect(nextQty).toBe(0);
-
-    const filtered = filterInventorySpareparts(INITIAL_ITEMS, DEFAULT_BRANCHES, {
+    const filtered = filterInventorySpareparts(TEST_ITEMS, TEST_BRANCHES, {
       search: 'oli',
       riskFilter: 'kritis',
     });
     expect(filtered.some((i) => i.sku === 'OLI-MPX2-08')).toBe(true);
+
+    const counts = computeStockRiskCounts(TEST_ITEMS, TEST_BRANCHES);
+    expect(counts.kritis).toBeGreaterThanOrEqual(1);
+    expect(isServiceCategory('Jasa', TEST_CATEGORIES)).toBe(true);
+    expect(getDefaultUnitForCategory('Suku Cadang', TEST_CATEGORIES)).toBe('Pcs');
   });
 
-  it('transactionHooks: best/edge/worst cases for cart, checkout, filtering, and dashboard', () => {
-    // Edge case: Jasa has 0 stock check failure even if stockByBranch is 0
-    const serviceItem = INITIAL_ITEMS.find((i) => i.category === 'Jasa');
+  it('cartService, transactionService, & dashboardService: cart, discounts, filtering, and metrics', () => {
+    const serviceItem = TEST_ITEMS.find((i) => i.category === 'Jasa');
     const cartWithService = addItemToCart([], serviceItem, 1, 'Padang Kerta');
     expect(cartWithService).toHaveLength(1);
 
-    // Worst case: adding item with 0 stock throws
     const zeroStockItem = {
-      ...INITIAL_ITEMS[0],
+      ...TEST_ITEMS[0],
       stockByBranch: { 1: 0, 2: 0, 3: 0 },
     };
-    expect(() => addItemToCart([], zeroStockItem, 1, 'Padang Kerta')).toThrow(/sedang habis/i);
+    expect(() => addItemToCart([], zeroStockItem, 1, 'Padang Kerta')).toThrow(/stok .* habis/i);
 
-    // Worst case: decrementing qty to 0 removes item from cart
-    const updatedCart = updateCartItemQty(cartWithService, INITIAL_ITEMS, serviceItem.id, 1, -1);
-    expect(updatedCart).toHaveLength(0);
-
-    // Worst case: checkout empty cart throws
-    expect(() =>
-      processTransaction(INITIAL_ITEMS, INITIAL_TRANSACTIONS, {
-        branchId: 1,
-        branchName: 'Padang Kerta',
-        customerType: 'umum',
-        paymentMethod: 'Tunai',
-        cartItems: [],
-      })
-    ).toThrow(/masih kosong/i);
-
-    // Best case: partner discount only on Suku Cadang + paidAmount/changeAmount
-    const cart = [
-      { itemId: 'itm-1', name: 'Oli', category: 'Suku Cadang', unitPrice: 58000, qty: 2 },
-      { itemId: 'itm-9', name: 'Jasa', category: 'Jasa', unitPrice: 15000, qty: 1 },
-    ];
-    expect(calculateCartTotals(cart, 'rekanan', INITIAL_DISCOUNT_RULE)).toEqual({
-      subtotal: 131000,
-      discount: 11600,
-      partsDiscount: 11600,
-      serviceDiscount: 0,
-      total: 119400,
-    });
-    expect(calculateCartTotals(cart, 'keluarga', INITIAL_DISCOUNT_RULE)).toEqual({
-      subtotal: 131000,
-      discount: 18900,
-      partsDiscount: 17400,
-      serviceDiscount: 1500,
-      total: 112100,
-    });
-    expect(calculateCartTotals(cart, 'pemerintahan', INITIAL_DISCOUNT_RULE)).toEqual({
-      subtotal: 131000,
-      discount: 6550,
-      partsDiscount: 5800,
-      serviceDiscount: 750,
-      total: 124450,
-    });
-    expect(calculateCartTotals(cart, 'umum', INITIAL_DISCOUNT_RULE).discount).toBe(0);
-    expect(getDiscountRatesForCustomer('keluarga', INITIAL_DISCOUNT_RULE)).toEqual({
-      partsPercent: 15,
-      servicePercent: 10,
-    });
-
-    // Worst case: Tunai with paidAmount < total throws
-    expect(() =>
-      processTransaction(INITIAL_ITEMS, INITIAL_TRANSACTIONS, {
-        branchId: 1,
-        branchName: 'Sumber Urip 1 - Padang Kerta',
-        cashierName: 'Kasir 01',
-        customerType: 'rekanan',
-        paymentMethod: 'Tunai',
-        paidAmount: 50000,
-        cartItems: cart,
-      })
-    ).toThrow(/uang bayar tunai tidak boleh kurang/i);
-
-    const { transaction, nextItems, nextTransactions } = processTransaction(
-      INITIAL_ITEMS,
-      INITIAL_TRANSACTIONS,
-      {
-        branchId: 1,
-        branchName: 'Sumber Urip 1 - Padang Kerta',
-        cashierName: 'Kasir 01',
-        customerType: 'rekanan',
-        customerName: 'Bengkel Sinar',
-        paymentMethod: 'Tunai',
-        paidAmount: 150000,
-        cartItems: cart,
-      }
+    const oliItem = TEST_ITEMS[0];
+    let cart = addItemToCart([], oliItem, 1, 'Padang Kerta');
+    cart = addItemToCart(cart, serviceItem, 1, 'Padang Kerta');
+    expect(() => updateCartItemQty(cart, [oliItem, serviceItem], oliItem.id, 1, 999)).toThrow(
+      /stok tersedia hanya 12/i
     );
-    expect(transaction.total).toBe(119400);
-    expect(transaction.paidAmount).toBe(150000);
-    expect(transaction.changeAmount).toBe(30600);
-    expect(nextItems.find((i) => i.id === 'itm-1').stockByBranch[1]).toBe(22);
 
-    // Cancel transaction restores stock and excludes from dashboard revenue
-    const { cancelled, nextItems: restoredItems, nextTransactions: afterCancel } =
-      cancelTransactionById(nextItems, nextTransactions, transaction.id);
-    expect(cancelled.status).toBe('Dibatalkan');
-    expect(restoredItems.find((i) => i.id === 'itm-1').stockByBranch[1]).toBe(24);
-    expect(
-      computeDashboardSummary(afterCancel, restoredItems, DEFAULT_BRANCHES).totalRevenue
-    ).toBe(920000);
+    const totals = calculateCartTotals(cart, 'rekanan', DEFAULT_DISCOUNT_RULE);
+    expect(totals.subtotal).toBe(100000);
+    expect(totals.partsDiscount).toBe(5500);
+    expect(totals.serviceDiscount).toBe(0);
+    expect(totals.total).toBe(94500);
 
-    // Master Data helpers: category, branch, discount rule
-    const { nextCategories } = createCategory(INITIAL_CATEGORIES, { name: 'Aksesoris' });
-    expect(editCategory(nextCategories, 'cat-1', { isActive: false })[0].isActive).toBe(false);
-    const { nextBranches } = createBranch(DEFAULT_BRANCHES, {
-      name: 'Sumber Urip 4',
-      address: 'Denpasar',
+    const payment = computePaymentSummary({
+      paymentMethod: 'Tunai',
+      paidAmountInput: '50000',
+      total: 94500,
+      cartLength: 2,
     });
-    expect(editBranch(nextBranches, 1, { address: 'Padang Kerta Baru' })[0].address).toBe(
-      'Padang Kerta Baru'
+    expect(payment.isCashShort).toBe(true);
+    expect(payment.shortfallAmount).toBe(44500);
+    expect(
+      validatePosCheckout({
+        cartLength: 2,
+        paymentMethod: 'Tunai',
+        paidAmountInput: '50000',
+        total: 94500,
+      })
+    ).toMatch(/kurang dari total/i);
+
+    const meta = getCatalogItemMeta(
+      oliItem,
+      1,
+      getDiscountRatesForCustomer('rekanan', DEFAULT_DISCOUNT_RULE)
+    );
+    expect(meta.itemDiscountRate).toBe(10);
+    expect(meta.discountedPrice).toBe(49500);
+
+    expect(filterPosItems(TEST_ITEMS, { search: 'nonexistent-xyz', category: 'Semua' })).toEqual(
+      []
     );
     expect(
-      normalizeDiscountRule({
-        isActive: true,
-        ratesByType: {
-          rekanan: { partsPercent: 25, servicePercent: 25 },
-          keluarga: { partsPercent: 100, servicePercent: 50 },
-          pemerintahan: { partsPercent: 25, servicePercent: 10 },
-        },
-      }).ratesByType
-    ).toEqual({
-      rekanan: { partsPercent: 25, servicePercent: 25 },
-      keluarga: { partsPercent: 100, servicePercent: 50 },
-      pemerintahan: { partsPercent: 25, servicePercent: 10 },
-    });
-    expect(() =>
-      normalizeDiscountRule({
-        isActive: true,
-        ratesByType: {
-          rekanan: { partsPercent: 26, servicePercent: 0 },
-          keluarga: { partsPercent: 15, servicePercent: 10 },
-          pemerintahan: { partsPercent: 5, servicePercent: 5 },
-        },
+      filterTransactions(TEST_TRANSACTIONS, {
+        branchScope: 'active',
+        activeBranchId: 2,
+        search: '',
       })
-    ).toThrow(/mitra rekanan harus antara 0% hingga 25%/i);
-    expect(() =>
-      normalizeDiscountRule({
-        isActive: true,
-        ratesByType: {
-          rekanan: { partsPercent: 10, servicePercent: 0 },
-          keluarga: { partsPercent: 15, servicePercent: 10 },
-          pemerintahan: { partsPercent: 0, servicePercent: 30 },
-        },
-      })
-    ).toThrow(/pemerintahan harus antara 0% hingga 25%/i);
+    ).toHaveLength(1);
 
-    expect(filterPosItems(INITIAL_ITEMS, { search: 'OLI-MPX2', category: 'Suku Cadang' })).toHaveLength(1);
-    expect(filterTransactions(INITIAL_TRANSACTIONS, { branchScope: 'all', search: '003' })).toHaveLength(1);
-
-    // Edge case: branch with 0 transactions returns avg 0
-    const emptySummary = computeDashboardSummary([], INITIAL_ITEMS, DEFAULT_BRANCHES, '1');
-    expect(emptySummary.avg).toBe(0);
-    expect(computeBranchBreakdown(DEFAULT_BRANCHES, INITIAL_TRANSACTIONS, INITIAL_ITEMS)).toHaveLength(3);
+    const summary = computeDashboardSummary(TEST_TRANSACTIONS, TEST_ITEMS, TEST_BRANCHES, 'all');
+    expect(summary.count).toBe(3);
+    expect(computeBranchBreakdown(TEST_BRANCHES, TEST_TRANSACTIONS, TEST_ITEMS)).toHaveLength(3);
   });
 
-  it('restockHooks & chatbotHooks: best/edge/worst cases', () => {
+  it('discountService, categoryBranchService, restockService, & chatbotService', () => {
     expect(() =>
-      buildRestockDraft(INITIAL_ITEMS, INITIAL_RESTOCK_DRAFTS, {
-        branchId: 3,
-        itemId: 'itm-1',
-        qty: 5,
-        supplier: '   ',
+      normalizeDiscountRule({
+        isActive: true,
+        ratesByType: { rekanan: { partsPercent: 30, servicePercent: 0 } },
       })
-    ).toThrow(/nama pemasok wajib diisi/i);
+    ).toThrow(/antara 0% hingga 25%/i);
+    expect(validateCategoryDiscountLimits(20, 10)).toMatch(/0%–100%/i);
 
-    const { draft, nextDrafts } = buildRestockDraft(INITIAL_ITEMS, INITIAL_RESTOCK_DRAFTS, {
-      branchId: 3,
-      itemId: 'itm-1',
-      qty: 10,
-      supplier: 'PT Pemasok Bali',
-      note: 'Urgent',
+    const editedCats = editCategory(TEST_CATEGORIES, 'cat-1', { name: 'Sparepart Utama' });
+    expect(editedCats.find((c) => c.id === 'cat-1').name).toBe('Sparepart Utama');
+
+    expect(filterSparepartItems(TEST_ITEMS).every((i) => !i.isService)).toBe(true);
+    expect(getRestockActionFlags('draft')).toMatchObject({ canApprove: true, canDelete: true });
+    expect(getRestockActionFlags('ordered')).toMatchObject({ canReceiveApi: true });
+
+    const uiMsg = mapConversationMessageToUi({
+      messageId: 'm-1',
+      role: 'assistant',
+      content: 'Halo!',
+      status: 'completed',
     });
-    const { nextItems } = advanceRestockDraft(INITIAL_ITEMS, nextDrafts, draft.id, 'Diterima');
-    expect(nextItems.find((i) => i.id === 'itm-1').stockByBranch[3]).toBe(13);
-
-    // Chatbot edge case: empty query & critical stock check
-    expect(
-      generateChatbotReply('   ', {
-        items: INITIAL_ITEMS,
-        transactions: INITIAL_TRANSACTIONS,
-        branches: DEFAULT_BRANCHES,
-        activeBranch: DEFAULT_BRANCHES[0],
-      })
-    ).toMatch(/silakan ketik pertanyaan/i);
+    expect(uiMsg).toMatchObject({ id: 'm-1', sender: 'assistant', text: 'Halo!' });
   });
 });

@@ -1,12 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { setActiveBranchRequiredHandler, setUnauthorizedHandler } from "@/lib/api";
-import { useOptionalToast } from "@/context/toast/ToastContext";
-import {
-  DEFAULT_BRANCHES,
-  isBranchLockedUser,
-  isMockApiEnabled,
-  matchDefaultBranch,
-} from "@/services/auth/sessionHelpers";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { setActiveBranchRequiredHandler, setUnauthorizedHandler } from '@/lib/api';
+import { useOptionalToast } from '@/context/toast/ToastContext';
+import { isBranchLockedUser, matchDefaultBranch } from '@/services/auth/sessionHelpers';
 import {
   addBranchAction,
   authenticateUser,
@@ -14,7 +9,7 @@ import {
   logoutUser,
   resolveActiveBranch,
   updateBranchAction,
-} from "@/services/auth/authService";
+} from '@/services/auth/authService';
 import {
   clearStoredSession,
   loadStoredActiveBranch,
@@ -23,9 +18,7 @@ import {
   loadStoredUser,
   saveStoredBranches,
   saveStoredSession,
-} from "@/context/auth/authStorage";
-
-export { DEFAULT_BRANCHES };
+} from '@/context/auth/authStorage';
 
 const AuthContext = createContext(null);
 
@@ -33,9 +26,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(loadStoredUser);
   const [branches, setBranches] = useState(loadStoredBranches);
   const [activeBranch, setActiveBranchState] = useState(loadStoredActiveBranch);
-  const [isInitializing, setIsInitializing] = useState(
-    () => Boolean(loadStoredToken()) && !isMockApiEnabled(),
-  );
+  const [isInitializing, setIsInitializing] = useState(() => Boolean(loadStoredToken()));
   const toast = useOptionalToast();
 
   /**
@@ -51,8 +42,8 @@ export function AuthProvider({ children }) {
     // Titipkan handler 401 dan 428 ke modul Axios dari layer Context.
     setUnauthorizedHandler(clearSession);
     setActiveBranchRequiredHandler((err) => {
-      toast?.warning(err?.message || "Pilih cabang aktif terlebih dahulu.");
-      window.dispatchEvent(new CustomEvent("ksu:focus-branch-select"));
+      toast?.warning(err?.message || 'Pilih cabang aktif terlebih dahulu.');
+      window.dispatchEvent(new CustomEvent('ksu:focus-branch-select'));
     });
     return () => {
       setUnauthorizedHandler(null);
@@ -62,7 +53,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const token = loadStoredToken();
-    if (!token || isMockApiEnabled()) {
+    if (!token) {
       return undefined;
     }
 
@@ -97,12 +88,12 @@ export function AuthProvider({ children }) {
 
   const login = async (credentials) => {
     const result = await authenticateUser(credentials);
-    const resolvedBranches = isMockApiEnabled() ? branches : result.branches;
+    const resolvedBranches = result.branches;
     const locked = isBranchLockedUser(result.user);
     const resolvedActive = locked
       ? matchDefaultBranch(resolvedBranches, result.user.defaultBranchId)
       : resolvedBranches.find(
-          (b) => b.id === result.user.defaultBranchId && b.isActive !== false,
+          (b) => b.id === result.user.defaultBranchId && b.isActive !== false
         ) ||
         resolvedBranches.find((b) => b.isActive !== false) ||
         result.activeBranch;
@@ -126,7 +117,7 @@ export function AuthProvider({ children }) {
 
   const changeActiveBranch = async (branchId) => {
     if (isBranchLockedUser(user)) {
-      throw new Error("Karyawan hanya dapat mengakses lokasi yang ditugaskan.");
+      throw new Error('Karyawan hanya dapat mengakses lokasi yang ditugaskan.');
     }
     const result = await resolveActiveBranch(branchId, branches);
     const nextBranch = result?.branch || result;
@@ -144,54 +135,29 @@ export function AuthProvider({ children }) {
     return nextBranch;
   };
 
-  const persistBranches = (nextBranches) => {
-    setBranches(nextBranches);
-    saveStoredBranches(nextBranches);
-  };
-
   const addBranch = async (payload) => {
     const res = await addBranchAction(branches, payload);
-    if (!res.isMock) {
-      setBranches((prev) => {
-        const next = [...prev, res.branch];
-        saveStoredBranches(next);
-        return next;
-      });
-    } else {
-      persistBranches(res.nextBranches);
-    }
+    setBranches((prev) => {
+      const next = [...prev, res.branch];
+      saveStoredBranches(next);
+      return next;
+    });
     return res.branch;
   };
 
   const updateBranch = async (branchId, updates) => {
     const res = await updateBranchAction(branches, branchId, updates);
-    if (!res.isMock) {
-      setBranches((prev) => {
-        const next = prev.map((b) =>
-          b.id === branchId ? { ...b, ...res.updated } : b,
-        );
-        saveStoredBranches(next);
-        return next;
-      });
-      if (activeBranch?.id === branchId) {
-        const nextActive = { ...activeBranch, ...res.updated };
-        setActiveBranchState(nextActive);
-        saveStoredSession({ activeBranch: nextActive });
-      }
-      return res.updated;
-    }
-    persistBranches(res.nextBranches);
-    if (res.updated && activeBranch?.id === branchId) {
-      setActiveBranchState(res.updated);
-      saveStoredSession({ activeBranch: res.updated });
+    setBranches((prev) => {
+      const next = prev.map((b) => (b.id === branchId ? { ...b, ...res.updated } : b));
+      saveStoredBranches(next);
+      return next;
+    });
+    if (activeBranch?.id === branchId) {
+      const nextActive = { ...activeBranch, ...res.updated };
+      setActiveBranchState(nextActive);
+      saveStoredSession({ activeBranch: nextActive });
     }
     return res.updated;
-  };
-
-  const resetBranches = () => {
-    persistBranches(DEFAULT_BRANCHES);
-    setActiveBranchState(DEFAULT_BRANCHES[0]);
-    saveStoredSession({ activeBranch: DEFAULT_BRANCHES[0] });
   };
 
   const value = useMemo(
@@ -206,23 +172,18 @@ export function AuthProvider({ children }) {
       changeActiveBranch,
       addBranch,
       updateBranch,
-      resetBranches,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, branches, activeBranch, isInitializing],
+    [user, branches, activeBranch, isInitializing]
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error("useAuth must be used within AuthProvider");
+    throw new Error('useAuth must be used within AuthProvider');
   }
   return context;
 }

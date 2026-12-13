@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -7,70 +7,53 @@ import {
   Receipt,
   ShoppingBag,
   TrendingUp,
-} from "lucide-react";
-import { Layout } from "@/components/layout/Layout";
-import { PageHeader } from "@/components/common/PageHeader";
-import { EmptyState } from "@/components/common/EmptyState";
-import { PaginationBar } from "@/components/common/PaginationBar";
-import { usePagination } from "@/hooks/ui/usePagination";
-import { useAuth } from "@/context/auth/AuthContext";
-import { useStore } from "@/context/store/StoreContext";
-import { useToast } from "@/context/toast/ToastContext";
-import { isMockApiEnabled } from "@/services/auth/sessionHelpers";
+} from 'lucide-react';
+import { Layout } from '@/components/layout/Layout';
+import { PageHeader } from '@/components/common/PageHeader';
+import { EmptyState } from '@/components/common/EmptyState';
+import { PaginationBar } from '@/components/common/PaginationBar';
+import { usePagination } from '@/hooks/ui/usePagination';
+import { useAuth } from '@/context/auth/AuthContext';
+import { useStore } from '@/context/store/StoreContext';
+import { useToast } from '@/context/toast/ToastContext';
 import {
   computeBranchBreakdown,
   computeDashboardSummary,
   mapBackendDashboardSummary,
-} from "@/services/transaction/dashboardService";
-import { cn, formatRupiah, getStockRiskBadgeClass } from "@/lib/utils";
+} from '@/services/transaction/dashboardService';
+import { cn, formatRupiah, getStockRiskBadgeClass } from '@/lib/utils';
 
 export function AdminDashboardPage() {
-  const isMockMode = isMockApiEnabled();
   const { branches, activeBranch } = useAuth();
-  const {
-    transactions,
-    items,
-    dashboardAnalytics,
-    loadDashboardAnalytics,
-  } = useStore();
+  const { transactions, items, dashboardAnalytics, loadDashboardAnalytics } = useStore();
   const toast = useToast();
-  const [scope, setScope] = useState("all");
-  const selectedBranchId =
-    scope === "active" && activeBranch ? String(activeBranch.id) : "all";
+  const [scope, setScope] = useState('all');
+  const selectedBranchId = scope === 'active' && activeBranch ? String(activeBranch.id) : 'all';
 
-  const {
-    summary: backendSummary,
-    isLoading: isLoadingBackend,
-  } = dashboardAnalytics;
+  const { summary: backendSummary, isLoading: isLoadingBackend } = dashboardAnalytics;
 
   useEffect(() => {
-    if (isMockMode) return undefined;
-
     let cancelled = false;
     loadDashboardAnalytics(selectedBranchId).catch((err) => {
       if (!cancelled) {
-        toast.error(
-          err?.message || "Gagal memuat analitik dasbor dari backend.",
-        );
+        toast.error(err?.message || 'Gagal memuat analitik dasbor dari backend.');
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [isMockMode, selectedBranchId, loadDashboardAnalytics, toast]);
+  }, [selectedBranchId, loadDashboardAnalytics, toast]);
 
-  const mappedBackend =
-    !isMockMode && backendSummary
-      ? mapBackendDashboardSummary(backendSummary, branches, selectedBranchId)
-      : null;
+  const mappedBackend = backendSummary
+    ? mapBackendDashboardSummary(backendSummary, branches, selectedBranchId)
+    : null;
 
   const summary =
     mappedBackend?.summary ||
     computeDashboardSummary(transactions, items, branches, selectedBranchId);
   const branchBreakdown =
-    mappedBackend?.branchBreakdown ||
-    computeBranchBreakdown(branches, transactions, items);
+    mappedBackend?.branchBreakdown || computeBranchBreakdown(branches, transactions, items);
 
   const {
     currentPage: alertPage,
@@ -84,11 +67,9 @@ export function AdminDashboardPage() {
         <PageHeader
           title="Dasbor Analitik Admin"
           description={
-            isMockMode
-              ? "Ringkasan keseluruhan transaksi dan status stok cabang."
-              : isLoadingBackend
-                ? "Memuat ringkasan keseluruhan penjualan..."
-                : "Ringkasan keseluruhan penjualan, performa cabang, dan peringatan stok."
+            isLoadingBackend
+              ? 'Memuat ringkasan keseluruhan penjualan...'
+              : 'Ringkasan keseluruhan penjualan, performa cabang, dan peringatan stok.'
           }
           actions={
             <div className="flex items-center gap-2">
@@ -105,9 +86,7 @@ export function AdminDashboardPage() {
                 className="min-h-10 rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-xs font-semibold text-light-on-surface focus:border-light-primary focus:outline-none"
               >
                 <option value="all">Semua Cabang ({branches.length})</option>
-                {activeBranch && (
-                  <option value="active">{activeBranch.name}</option>
-                )}
+                {activeBranch && <option value="active">{activeBranch.name}</option>}
               </select>
             </div>
           }
@@ -125,15 +104,11 @@ export function AdminDashboardPage() {
               </div>
             </div>
             <div>
-              <p className="text-xs text-shell-muted">
-                Total Omzet Keseluruhan
-              </p>
+              <p className="text-xs text-shell-muted">Total Omzet Keseluruhan</p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-on-shell">
                 {formatRupiah(summary.totalRevenue)}
               </p>
-              <p className="mt-0.5 text-[11px] text-shell-muted">
-                Akumulasi seluruh periode
-              </p>
+              <p className="mt-0.5 text-[11px] text-shell-muted">Akumulasi seluruh periode</p>
             </div>
           </article>
 
@@ -144,9 +119,7 @@ export function AdminDashboardPage() {
               </div>
             </div>
             <div>
-              <p className="text-xs text-light-on-surface-variant">
-                Total Transaksi Keseluruhan
-              </p>
+              <p className="text-xs text-light-on-surface-variant">Total Transaksi Keseluruhan</p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-light-on-surface">
                 {summary.count}
               </p>
@@ -163,9 +136,7 @@ export function AdminDashboardPage() {
               </div>
             </div>
             <div>
-              <p className="text-xs text-light-on-surface-variant">
-                Rata-rata per Transaksi
-              </p>
+              <p className="text-xs text-light-on-surface-variant">Rata-rata per Transaksi</p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-light-on-surface">
                 {formatRupiah(summary.avg)}
               </p>
@@ -182,9 +153,7 @@ export function AdminDashboardPage() {
               </div>
             </div>
             <div>
-              <p className="text-xs text-light-on-surface-variant">
-                Stok Kritis &amp; Waspada
-              </p>
+              <p className="text-xs text-light-on-surface-variant">Stok Kritis &amp; Waspada</p>
               <p className="mt-1 font-headline text-2xl font-bold tabular-nums text-warning">
                 {summary.alerts.length}
               </p>
@@ -217,13 +186,8 @@ export function AdminDashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-light-outline-variant text-xs">
                   {branchBreakdown.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-light-surface-container-low"
-                    >
-                      <td className="py-3 pr-3 font-semibold text-light-on-surface">
-                        {row.name}
-                      </td>
+                    <tr key={row.id} className="hover:bg-light-surface-container-low">
+                      <td className="py-3 pr-3 font-semibold text-light-on-surface">{row.name}</td>
                       <td className="px-3 py-3 text-right tabular-nums text-light-on-surface-variant">
                         {row.trxCount}
                       </td>
@@ -233,10 +197,10 @@ export function AdminDashboardPage() {
                       <td className="py-3 pl-3 text-right tabular-nums">
                         <span
                           className={cn(
-                            "rounded-full px-2.5 py-0.5 font-semibold",
+                            'rounded-full px-2.5 py-0.5 font-semibold',
                             row.criticalCount > 0
-                              ? "bg-light-error-container text-light-on-error-container"
-                              : "bg-success-container text-on-success-container",
+                              ? 'bg-light-error-container text-light-on-error-container'
+                              : 'bg-success-container text-on-success-container'
                           )}
                         >
                           {row.criticalCount}
@@ -288,21 +252,17 @@ export function AdminDashboardPage() {
                           {alert.itemName}
                         </p>
                         <p className="text-[11px] text-light-on-surface-variant">
-                          {alert.branchName} • Min: {alert.minStock}{" "}
-                          {alert.unit}
+                          {alert.branchName} • Min: {alert.minStock} {alert.unit}
                         </p>
                       </div>
                       <span
                         className={cn(
-                          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize tabular-nums",
-                          getStockRiskBadgeClass(alert.risk),
+                          'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize tabular-nums',
+                          getStockRiskBadgeClass(alert.risk)
                         )}
                       >
-                        {alert.risk === "kritis" && (
-                          <AlertTriangle
-                            className="h-3 w-3"
-                            aria-hidden="true"
-                          />
+                        {alert.risk === 'kritis' && (
+                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                         )}
                         {alert.risk} ({alert.stock})
                       </span>

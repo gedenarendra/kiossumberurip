@@ -1,4 +1,3 @@
-import { isMockApiEnabled } from "@/services/auth/sessionHelpers";
 import {
   adjustInventoryApi,
   cancelTransactionApi,
@@ -15,61 +14,46 @@ import {
   updateDiscountRuleApi,
   updateProductApi,
   updateRestockDraftApi,
-} from "@/services/api/backendServices";
-import { createCatalogItem, editCatalogItem } from "@/services/catalog/itemService";
-import { createCategory, editCategory } from "@/services/catalog/categoryBranchService";
-import { normalizeDiscountRule } from "@/services/catalog/discountService";
-import { setBranchStock, stepBranchStock } from "@/services/catalog/stockService";
-import { advanceRestockDraft, buildRestockDraft } from "@/services/restock/restockService";
-import { cancelTransactionById, processTransaction } from "@/services/transaction/transactionService";
+} from '@/services/api/backendServices';
+import { normalizeDiscountRule } from '@/services/catalog/discountService';
 
 function resolveFrontendBranchId(branches, backendBranchId) {
   const matched = (branches || []).find(
     (b) =>
       String(b.id) === String(backendBranchId) ||
       String(b.branchId) === String(backendBranchId) ||
-      String(b.branchNumericId) === String(backendBranchId),
+      String(b.branchNumericId) === String(backendBranchId)
   );
   return matched ? matched.id : backendBranchId;
 }
 
-export async function createTransactionAction({ items, transactions, branches, discountRule, payload }) {
-  if (!isMockApiEnabled()) {
-    const created = await createTransactionApi(payload, branches);
-    let syncedItems = null;
-    try {
-      const invRows = await fetchBranchInventoryApi(payload.branchId);
-      syncedItems = (prevItems) =>
-        prevItems.map((item) => {
-          const match = invRows.find((r) => (r.productId || r.product_id) === item.id);
-          if (!match) return item;
-          return {
-            ...item,
-            stockByBranch: {
-              ...item.stockByBranch,
-              [payload.branchId]: Number(match.stockQty ?? match.stock_qty ?? 0),
-            },
-          };
-        });
-    } catch {
-      // Ignore inventory refresh failure after successful checkout
-    }
-    return { isMock: false, transaction: created, syncedItems };
+export async function createTransactionAction({ branches, payload }) {
+  const created = await createTransactionApi(payload, branches);
+  let syncedItems = null;
+  try {
+    const invRows = await fetchBranchInventoryApi(payload.branchId);
+    syncedItems = (prevItems) =>
+      prevItems.map((item) => {
+        const match = invRows.find((r) => (r.productId || r.product_id) === item.id);
+        if (!match) return item;
+        return {
+          ...item,
+          stockByBranch: {
+            ...item.stockByBranch,
+            [payload.branchId]: Number(match.stockQty ?? match.stock_qty ?? 0),
+          },
+        };
+      });
+  } catch {
+    // Ignore inventory refresh failure after successful checkout
   }
-
-  const { transaction, nextItems, nextTransactions } = processTransaction(
-    items,
-    transactions,
-    payload,
-    discountRule,
-  );
-  return { isMock: true, transaction, nextItems, nextTransactions };
+  return { transaction: created, syncedItems };
 }
 
 export async function hydrateTransactionDetailAction(trx, isAdmin, branches) {
   const needsItems = !Array.isArray(trx.items) || trx.items.length === 0;
   const needsAdminProfit = isAdmin && trx.grossProfit === undefined;
-  if (isMockApiEnabled() || (!needsItems && !needsAdminProfit)) {
+  if (!needsItems && !needsAdminProfit) {
     return { hydrated: false, transaction: trx };
   }
   const detailed = isAdmin
@@ -78,109 +62,71 @@ export async function hydrateTransactionDetailAction(trx, isAdmin, branches) {
   return { hydrated: true, transaction: detailed };
 }
 
-export async function cancelTransactionAction({ items, transactions, branches, transactionId, reason }) {
-  if (!isMockApiEnabled()) {
-    const result = await cancelTransactionApi(transactionId, reason);
-    const restoredItems = Array.isArray(result?.restoredItems) ? result.restoredItems : [];
-    const feBranchId =
-      restoredItems.length > 0 && result?.branchId
-        ? resolveFrontendBranchId(branches, result.branchId)
-        : null;
-    return { isMock: false, result, restoredItems, feBranchId };
-  }
-  const { cancelled, nextItems, nextTransactions } = cancelTransactionById(
-    items,
-    transactions,
-    transactionId,
-  );
-  return { isMock: true, cancelled, nextItems, nextTransactions };
+export async function cancelTransactionAction({ branches, transactionId, reason }) {
+  const result = await cancelTransactionApi(transactionId, reason);
+  const restoredItems = Array.isArray(result?.restoredItems) ? result.restoredItems : [];
+  const feBranchId =
+    restoredItems.length > 0 && result?.branchId
+      ? resolveFrontendBranchId(branches, result.branchId)
+      : null;
+  return { result, restoredItems, feBranchId };
 }
 
-export async function adjustBranchStockAction(items, itemId, branchId, nextQty) {
-  if (!isMockApiEnabled()) {
-    const updated = await adjustInventoryApi({ branchId, productId: itemId, stockQty: nextQty });
-    const resolvedQty = Number(updated?.stockQty ?? updated?.stock_qty ?? nextQty);
-    return { isMock: false, resolvedQty };
-  }
-  return { isMock: true, resolvedQty: nextQty, nextItems: setBranchStock(items, itemId, branchId, nextQty) };
+export async function adjustBranchStockAction(itemId, branchId, nextQty) {
+  const updated = await adjustInventoryApi({ branchId, productId: itemId, stockQty: nextQty });
+  const resolvedQty = Number(updated?.stockQty ?? updated?.stock_qty ?? nextQty);
+  return { resolvedQty };
 }
 
-export async function stepItemStockAction(items, itemId, branchId, delta) {
-  if (!isMockApiEnabled()) {
-    const updated = await adjustInventoryApi({ branchId, productId: itemId, delta });
-    const nextQty = Number(updated?.stockQty ?? updated?.stock_qty ?? 0);
-    return { isMock: false, nextQty };
-  }
-  return { isMock: true, ...stepBranchStock(items, itemId, branchId, delta) };
+export async function stepItemStockAction(itemId, branchId, delta) {
+  const updated = await adjustInventoryApi({ branchId, productId: itemId, delta });
+  const nextQty = Number(updated?.stockQty ?? updated?.stock_qty ?? 0);
+  return { nextQty };
 }
 
-export async function addCatalogItemAction(items, branches, payload) {
-  if (!isMockApiEnabled()) {
-    const created = await createProductApi(payload, branches);
-    return { isMock: false, item: created };
-  }
-  const { newItem, nextItems } = createCatalogItem(items, payload);
-  return { isMock: true, item: newItem, nextItems };
+export async function addCatalogItemAction(branches, payload) {
+  const created = await createProductApi(payload, branches);
+  return { item: created };
 }
 
-export async function updateCatalogItemAction(items, itemId, updates) {
-  if (!isMockApiEnabled()) {
-    const updated = await updateProductApi(itemId, updates);
-    return { isMock: false, updated };
-  }
-  return { isMock: true, nextItems: editCatalogItem(items, itemId, updates) };
+export async function updateCatalogItemAction(itemId, updates) {
+  const updated = await updateProductApi(itemId, updates);
+  return { updated };
 }
 
-export async function addCategoryAction(categories, payload) {
-  if (!isMockApiEnabled()) {
-    const created = await createCategoryApi(payload);
-    return { isMock: false, category: created };
-  }
-  const { newCategory, nextCategories } = createCategory(categories, payload);
-  return { isMock: true, category: newCategory, nextCategories };
+export async function addCategoryAction(payload) {
+  const created = await createCategoryApi(payload);
+  return { category: created };
 }
 
-export async function updateCategoryAction(categories, categoryId, updates) {
-  if (!isMockApiEnabled()) {
-    const hasBackendFields =
-      updates.standardDiscountMinPct !== undefined ||
-      updates.standardDiscountMaxPct !== undefined ||
-      updates.discountRuleSource !== undefined ||
-      updates.isActive !== undefined;
-    if (hasBackendFields) {
-      const updated = await updateCategoryApi(categoryId, updates);
-      return { isMock: false, backendUpdated: updated };
-    }
-    return { isMock: false, backendUpdated: null };
+export async function updateCategoryAction(categoryId, updates) {
+  const hasBackendFields =
+    updates.standardDiscountMinPct !== undefined ||
+    updates.standardDiscountMaxPct !== undefined ||
+    updates.discountRuleSource !== undefined ||
+    updates.isActive !== undefined;
+  if (hasBackendFields) {
+    const updated = await updateCategoryApi(categoryId, updates);
+    return { backendUpdated: updated };
   }
-  return { isMock: true, nextCategories: editCategory(categories, categoryId, updates) };
+  return { backendUpdated: null };
 }
 
 export async function updateDiscountRuleAction(ruleInput) {
   const normalized = normalizeDiscountRule(ruleInput);
-  if (!isMockApiEnabled()) {
-    const updated = await updateDiscountRuleApi(normalized);
-    return { isMock: false, rule: updated };
-  }
-  return { isMock: true, rule: normalized };
+  const updated = await updateDiscountRuleApi(normalized);
+  return { rule: updated };
 }
 
-export async function createRestockDraftAction({ items, restockDrafts, branches, payload, branchList }) {
+export async function createRestockDraftAction({ branches, payload, branchList }) {
   const targetBranches = branchList || branches;
-  if (!isMockApiEnabled()) {
-    const created = await createRestockDraftApi(payload, targetBranches);
-    return { isMock: false, draft: created };
-  }
-  const { draft, nextDrafts } = buildRestockDraft(items, restockDrafts, payload, targetBranches);
-  return { isMock: true, draft, nextDrafts };
+  const created = await createRestockDraftApi(payload, targetBranches);
+  return { draft: created };
 }
 
-export async function updateRestockStatusAction({ items, restockDrafts, branches, draftId, nextStatus }) {
-  if (!isMockApiEnabled()) {
-    const updated = await updateRestockDraftApi(draftId, { status: nextStatus }, branches);
-    return { isMock: false, updated };
-  }
-  return { isMock: true, ...advanceRestockDraft(items, restockDrafts, draftId, nextStatus) };
+export async function updateRestockStatusAction({ branches, draftId, nextStatus }) {
+  const updated = await updateRestockDraftApi(draftId, { status: nextStatus }, branches);
+  return { updated };
 }
 
 export async function receiveRestockDraftAction({ branches, draftId, options = {} }) {
@@ -192,10 +138,6 @@ export async function receiveRestockDraftAction({ branches, draftId, options = {
   return { received, feBranchId };
 }
 
-export async function deleteRestockDraftAction(restockDrafts, draftId) {
-  if (!isMockApiEnabled()) {
-    await deleteRestockDraftApi(draftId);
-    return { isMock: false };
-  }
-  return { isMock: true, nextDrafts: restockDrafts.filter((d) => d.id !== draftId) };
+export async function deleteRestockDraftAction(draftId) {
+  await deleteRestockDraftApi(draftId);
 }

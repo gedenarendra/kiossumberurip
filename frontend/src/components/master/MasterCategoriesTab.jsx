@@ -44,9 +44,7 @@ export function MasterCategoriesTab() {
         onSubmit={handleSubmit}
         className="h-fit space-y-3.5 rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-sm lg:col-span-4"
       >
-        <h2 className="font-headline text-base font-bold text-light-on-surface">
-          Tambah Kategori
-        </h2>
+        <h2 className="font-headline text-base font-bold text-light-on-surface">Tambah Kategori</h2>
 
         <div>
           <label htmlFor="cat-name" className="block text-xs font-semibold text-light-on-surface">

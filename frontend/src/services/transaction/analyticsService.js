@@ -11,7 +11,8 @@ export const HARI_LENGKAP = {
   Min: 'Minggu',
 };
 
-export const ringkas = (n) => new Intl.NumberFormat('id-ID', { notation: 'compact' }).format(n || 0);
+export const ringkas = (n) =>
+  new Intl.NumberFormat('id-ID', { notation: 'compact' }).format(n || 0);
 export const persen = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : '0%');
 
 function formatLocalDate(date) {
@@ -82,9 +83,7 @@ export function processAnalyticsData(data) {
     label: HARI[h.dow - 1],
     nilai: h.nilai || 0,
   }));
-  const avgHari = hariData.length
-    ? hariData.reduce((s, h) => s + h.nilai, 0) / hariData.length
-    : 0;
+  const avgHari = hariData.length ? hariData.reduce((s, h) => s + h.nilai, 0) / hariData.length : 0;
   const maxHari = Math.max(...hariData.map((h) => h.nilai), 0);
   const sortedHari = [...hariData].sort((a, b) => b.nilai - a.nilai);
   const hariRamai = sortedHari[0];
@@ -92,12 +91,8 @@ export function processAnalyticsData(data) {
 
   const weekday = hariData.filter((h) => h.dow <= 5);
   const weekend = hariData.filter((h) => h.dow >= 6);
-  const avgWeekday = weekday.length
-    ? weekday.reduce((s, h) => s + h.nilai, 0) / weekday.length
-    : 0;
-  const avgWeekend = weekend.length
-    ? weekend.reduce((s, h) => s + h.nilai, 0) / weekend.length
-    : 0;
+  const avgWeekday = weekday.length ? weekday.reduce((s, h) => s + h.nilai, 0) / weekday.length : 0;
+  const avgWeekend = weekend.length ? weekend.reduce((s, h) => s + h.nilai, 0) / weekend.length : 0;
   const diffWeekendPct = avgWeekday
     ? (((avgWeekend - avgWeekday) / avgWeekday) * 100).toFixed(0)
     : null;
