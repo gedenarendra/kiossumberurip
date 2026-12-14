@@ -31,6 +31,7 @@ describe('Feature: Kasir (POS) & Panduan', () => {
     expect(await screen.findByText('-Rp11.000')).toBeInTheDocument();
     expect(screen.getAllByText('Rp144.000').length).toBeGreaterThanOrEqual(1);
 
+    expect(screen.queryByLabelText(/pelanggan terdaftar/i)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/nama pelanggan/i), {
       target: { value: 'Bengkel Sinar' },
     });

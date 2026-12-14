@@ -5,7 +5,6 @@ import { cn, formatRupiah } from '@/lib/utils';
 
 export function PosCartPanel({
   cart,
-  customers = [],
   posCheckout,
   onUpdateCheckout,
   discountRule,
@@ -18,7 +17,7 @@ export function PosCartPanel({
   onRemoveFromCart,
   onSubmit,
 }) {
-  const { customerId, customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
+  const { customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
   const totalItemCount = getCartItemCount(cart);
 
   return (
@@ -138,46 +137,6 @@ export function PosCartPanel({
               })}
             </div>
           </div>
-
-          {customers.length > 0 && (
-            <div>
-              <label
-                htmlFor="pos-registered-customer"
-                className="block text-xs font-semibold text-light-on-surface"
-              >
-                Pelanggan Terdaftar (Opsional)
-              </label>
-              <select
-                id="pos-registered-customer"
-                value={customerId || ''}
-                onChange={(e) => {
-                  const selectedId = e.target.value;
-                  if (!selectedId) {
-                    onUpdateCheckout({ customerId: '' });
-                    return;
-                  }
-                  const matched = customers.find((c) => String(c.id) === selectedId);
-                  if (matched) {
-                    onUpdateCheckout({
-                      customerId: matched.id,
-                      customerName: matched.name,
-                      customerType: matched.customerType || customerType,
-                    });
-                  }
-                }}
-                className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm text-light-on-surface focus:border-light-primary focus:outline-none"
-              >
-                <option value="">-- Pilih pelanggan / input manual --</option>
-                {customers
-                  .filter((c) => c.isActive !== false)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.customerType})
-                    </option>
-                  ))}
-              </select>
-            </div>
-          )}
 
           <div>
             <label

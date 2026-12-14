@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockBackendApi, renderApp, seedSession } from './testUtils';
 
@@ -200,5 +200,53 @@ describe('Feature: Admin Analytics Page (/admin/analytics)', () => {
     globalThis.Blob = origBlob;
     URL.createObjectURL = origCreateObjectURL;
     URL.revokeObjectURL = origRevokeObjectURL;
+  });
+
+  it('detects a newly created POS invoice in Admin Analytics when filtered by its creation date range', async () => {
+    mockBackendApi({ role: 'admin' });
+    const user = userEvent.setup();
+    seedSession('admin');
+    renderApp(['/pos']);
+
+    // 1. Create a new invoice in /pos (2x Oli Mesin AHM MPX2 0.8L = Rp110.000)
+    const oliRow = (await screen.findByText('Oli Mesin AHM MPX2 0.8L')).closest('li');
+    await user.click(within(oliRow).getByRole('button', { name: /tambah/i }));
+    await user.click(screen.getByLabelText(/tambah jumlah oli mesin ahm mpx2/i));
+
+    fireEvent.change(screen.getByLabelText(/uang bayar/i), { target: { value: '110000' } });
+    await user.click(screen.getByRole('button', { name: /simpan & cetak nota/i }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /ya, buat nota/i })
+    );
+
+    expect(await screen.findByText('Nota Transaksi')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // 2. Navigate to /admin/analytics and filter to today's date range (creation date)
+    await user.click(screen.getByRole('link', { name: /analitik lanjutan/i }));
+
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const fromInput = await screen.findByLabelText(/dari tanggal/i);
+    const toInput = screen.getByLabelText(/sampai tanggal/i);
+
+    fireEvent.change(fromInput, { target: { value: todayStr } });
+    fireEvent.change(toInput, { target: { value: todayStr } });
+
+    expect((await screen.findAllByText('Rp110.000')).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Oli Mesin AHM MPX2 0.8L')).toBeInTheDocument();
+    expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(1);
+
+    // 3. Filter to a date range outside today's creation date -> new invoice is excluded
+    fireEvent.change(fromInput, { target: { value: '2026-01-01' } });
+    fireEvent.change(toInput, { target: { value: '2026-01-02' } });
+
+    await waitFor(() => {
+      expect(screen.queryByText('Oli Mesin AHM MPX2 0.8L')).not.toBeInTheDocument();
+    });
+    expect(await screen.findByText(/belum ada data transaksi/i)).toBeInTheDocument();
   });
 });

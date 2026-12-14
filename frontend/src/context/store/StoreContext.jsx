@@ -40,7 +40,6 @@ import { DEFAULT_DISCOUNT_RULE } from '@/data/appConfig';
 const StoreContext = createContext(null);
 
 const INITIAL_POS_CHECKOUT = {
-  customerId: '',
   customerType: 'umum',
   customerName: '',
   paymentMethod: 'Tunai',
@@ -66,7 +65,6 @@ export function StoreProvider({ children }) {
   const [restockDrafts, setRestockDrafts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [discountRule, setDiscountRule] = useState(DEFAULT_DISCOUNT_RULE);
-  const [customers, setCustomers] = useState([]);
   const [cart, setCart] = useState([]);
   const [posCheckout, setPosCheckout] = useState(INITIAL_POS_CHECKOUT);
   const [dashboardAnalytics, setDashboardAnalytics] = useState(INITIAL_DASHBOARD_ANALYTICS);
@@ -123,7 +121,6 @@ export function StoreProvider({ children }) {
       if (data.categories.length > 0) setCategories(data.categories);
       if (data.items.length > 0) setItems(data.items);
       if (data.discountRule) setDiscountRule(data.discountRule);
-      if (Array.isArray(data.customers)) setCustomers(data.customers);
       setTransactions(data.transactions);
       if (userRole === 'admin') {
         setRestockDrafts(data.restockDrafts);
@@ -186,7 +183,7 @@ export function StoreProvider({ children }) {
                   [activeBranchId]: Number(match.stockQty ?? match.stock_qty ?? 0),
                 },
               };
-            }),
+            })
           );
         }
         if (Array.isArray(nextTransactions)) {
@@ -446,7 +443,6 @@ export function StoreProvider({ children }) {
       restockDrafts,
       categories,
       discountRule,
-      customers,
       cart,
       posCheckout,
       dashboardAnalytics,
@@ -481,7 +477,6 @@ export function StoreProvider({ children }) {
       restockDrafts,
       categories,
       discountRule,
-      customers,
       cart,
       posCheckout,
       dashboardAnalytics,

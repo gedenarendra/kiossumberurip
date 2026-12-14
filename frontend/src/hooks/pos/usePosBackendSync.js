@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { calculateDiscountsApi, fetchProductsApi } from '@/services/api/backendServices';
 
-export function usePosBackendSync({ categoryFilter, search, cart, customerType, customerId }) {
+export function usePosBackendSync({ categoryFilter, search, cart, customerType }) {
   const [backendProductIds, setBackendProductIds] = useState(null);
   const [backendQuote, setBackendQuote] = useState(null);
   const prevSearchRef = useRef(search);
@@ -55,7 +55,7 @@ export function usePosBackendSync({ categoryFilter, search, cart, customerType, 
 
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      calculateDiscountsApi({ customerType, customerId, items: cart, signal: controller.signal })
+      calculateDiscountsApi({ customerType, items: cart, signal: controller.signal })
         .then((quote) => {
           if (!controller.signal.aborted) setBackendQuote(quote);
         })
@@ -68,7 +68,7 @@ export function usePosBackendSync({ categoryFilter, search, cart, customerType, 
       controller.abort();
       clearTimeout(timer);
     };
-  }, [shouldFetchQuote, cart, customerType, customerId]);
+  }, [shouldFetchQuote, cart, customerType]);
 
   return {
     backendProductIds: shouldFetchProducts ? backendProductIds : null,

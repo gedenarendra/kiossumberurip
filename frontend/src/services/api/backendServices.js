@@ -2,7 +2,6 @@ import { apiClient } from '@/lib/api';
 import {
   mapBackendCatalogItems,
   mapBackendCategory,
-  mapBackendCustomer,
   mapBackendDiscountRules,
   mapBackendRestockDraft,
   mapBackendTransaction,
@@ -30,7 +29,6 @@ export async function fetchStoreInitialData({ isAdmin, branches }) {
     }),
     apiClient.get('/discount-rules'),
     apiClient.get('/transactions', { params: { limit: 100 } }),
-    apiClient.get('/customers', { params: { limit: 200 } }),
   ];
 
   if (isAdmin) {
@@ -38,7 +36,7 @@ export async function fetchStoreInitialData({ isAdmin, branches }) {
     requests.push(apiClient.get('/products/costs', { params: { limit: 500 } }));
   }
 
-  const [bootRes, discRes, trxRes, custRes, restockRes, costRes] = await Promise.all(requests);
+  const [bootRes, discRes, trxRes, restockRes, costRes] = await Promise.all(requests);
 
   const boot = bootRes.data?.data || {};
   const categories = (boot.categories?.master || []).map(mapBackendCategory);
@@ -50,7 +48,6 @@ export async function fetchStoreInitialData({ isAdmin, branches }) {
   );
   const discountRule = mapBackendDiscountRules(discRes.data?.data);
   const transactions = (trxRes.data?.data || []).map((t) => mapBackendTransaction(t, branches));
-  const customers = (custRes.data?.data || []).map(mapBackendCustomer);
   const restockDrafts = restockRes
     ? (restockRes.data?.data || []).map((d) => mapBackendRestockDraft(d, branches))
     : [];
@@ -60,7 +57,6 @@ export async function fetchStoreInitialData({ isAdmin, branches }) {
     items,
     discountRule,
     transactions,
-    customers,
     restockDrafts,
   };
 }
@@ -102,7 +98,7 @@ export async function adjustInventoryApi({
   return res.data?.data || null;
 }
 
-export async function calculateDiscountsApi({ customerType, customerId, items, signal }) {
+export async function calculateDiscountsApi({ customerType, items, signal }) {
   const body = {
     customerType: toBackendCustomerType(customerType),
     items: (items || []).map((entry) => ({
@@ -113,9 +109,6 @@ export async function calculateDiscountsApi({ customerType, customerId, items, s
         : {}),
     })),
   };
-  if (customerId) {
-    body.customerId = customerId;
-  }
 
   const res = await apiClient.post('/discounts/calculate', body, signal ? { signal } : undefined);
   return res.data?.data || null;
@@ -135,9 +128,6 @@ export async function createTransactionApi(payload, branches) {
     paymentMethod: toBackendPaymentMethod(payload.paymentMethod),
     paymentAmount: Number(payload.paidAmount),
   };
-  if (payload.customerId) {
-    body.customerId = payload.customerId;
-  }
   if (payload.discountReason && String(payload.discountReason).trim()) {
     body.discountReason = String(payload.discountReason).trim();
   }

@@ -442,6 +442,52 @@ export function mockBackendApi({
     if (url === '/dashboard/restock-recommendations' || url === '/dashboard/demand-forecast') {
       return Promise.resolve({ data: { success: true, data: [], meta: {} } });
     }
+    if (url === '/dashboard/analytics') {
+      const from = config?.params?.from || '';
+      const to = config?.params?.to || '';
+      const toLocalDateStr = (iso) => {
+        const d = new Date(iso);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+      const scoped = state.transactions.filter((t) => {
+        if (t.status === 'Dibatalkan') return false;
+        const dateStr = toLocalDateStr(t.createdAt);
+        if (from && dateStr < from) return false;
+        if (to && dateStr > to) return false;
+        return true;
+      });
+      const omzet = scoped.reduce((sum, t) => sum + Number(t.total || 0), 0);
+      const diskon = scoped.reduce((sum, t) => sum + Number(t.discount || 0), 0);
+      const gross = scoped.reduce((sum, t) => sum + Number(t.subtotal || 0), 0);
+      const productTotals = new Map();
+      const categoryTotals = new Map();
+      for (const t of scoped) {
+        for (const it of t.items || []) {
+          productTotals.set(it.name, (productTotals.get(it.name) || 0) + Number(it.subtotal || 0));
+          const cat = it.category || 'Suku Cadang';
+          categoryTotals.set(cat, (categoryTotals.get(cat) || 0) + Number(it.subtotal || 0));
+        }
+      }
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            kpi: [{ omzet, laba: Math.round(omzet * 0.3), diskon, gross, transaksi: scoped.length }],
+            mingguan: scoped.length > 0 ? [{ label: from || toLocalDateStr(new Date().toISOString()), omzet, laba: Math.round(omzet * 0.3) }] : [],
+            kategori: Array.from(categoryTotals.entries()).map(([label, nilai]) => ({ label, nilai })),
+            margin: [],
+            produk: Array.from(productTotals.entries()).map(([label, nilai]) => ({ label, nilai })),
+            hari: [],
+            diskon: [],
+            lewat: [{ jumlah: 0 }],
+            cabang: state.branches.map((b) => ({ id: String(b.id), nama: b.address || b.name })),
+            opsi: { kategori: state.categories.map((c) => c.name), tipe: ['umum', 'rekanan'] },
+            stok: [],
+            prediksi: [],
+          },
+        },
+      });
+    }
     if (url === '/conversations') {
       return Promise.resolve({
         data: { success: true, data: { conversations: state.conversations } },

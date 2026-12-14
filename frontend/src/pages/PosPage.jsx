@@ -31,7 +31,6 @@ export function PosPage() {
     items,
     categories,
     discountRule,
-    customers,
     cart,
     posCheckout,
     updatePosCheckout,
@@ -67,7 +66,7 @@ export function PosPage() {
   const isSubmittingRef = useRef(false);
   const idempotencyKeyRef = useRef(null);
 
-  const { customerId, customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
+  const { customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
 
   useEffect(() => {
     idempotencyKeyRef.current = null;
@@ -78,7 +77,6 @@ export function PosPage() {
     search,
     cart,
     customerType,
-    customerId,
   });
 
   const branchId = activeBranch?.id || 1;
@@ -158,7 +156,6 @@ export function PosPage() {
         branchId,
         branchName: activeBranch?.name || 'Cabang Utama',
         cashierName: user?.name || 'Kasir',
-        customerId: customerId || undefined,
         customerType,
         customerName,
         paymentMethod,
@@ -189,15 +186,6 @@ export function PosPage() {
               <Store className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
               <span>Cabang Aktif: {activeBranch?.name}</span>
             </div>
-          }
-          actions={
-            <p className="text-xs text-light-on-surface-variant">
-              {discountRule?.isActive === false
-                ? 'Aturan diskon pelanggan sedang nonaktif.'
-                : customerType === 'umum'
-                  ? 'Pilih tipe pelanggan (Mitra Rekanan, Keluarga, atau Pemerintahan) untuk diskon otomatis.'
-                  : `${activeCustomerConfig.label} mendapat diskon Suku Cadang ${activeRates.partsPercent}% & Jasa ${activeRates.servicePercent}%.`}
-            </p>
           }
         />
 
@@ -231,7 +219,6 @@ export function PosPage() {
 
           <PosCartPanel
             cart={cart}
-            customers={customers}
             posCheckout={posCheckout}
             onUpdateCheckout={updatePosCheckout}
             discountRule={discountRule}

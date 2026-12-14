@@ -15,7 +15,6 @@ import {
 import {
   fromBackendPaymentMethod,
   mapBackendCatalogItems,
-  mapBackendCustomer,
   mapBackendDiscountRules,
   mapBackendRestockDraft,
   mapBackendTransaction,
@@ -206,18 +205,7 @@ describe('Backend API Contract Integration & Mappers', () => {
     expect(fallbackMapped.summary.totalRevenue).toBe(1250000);
   });
 
-  it('maps customers, product costs, and admin transaction profit details', () => {
-    const customer = mapBackendCustomer({
-      customer_id: 'CUS-0001',
-      customer_name: 'Bengkel Maju',
-      customer_type: 'rekanan',
-      partner_fee_pct: 0.05,
-      is_active: true,
-    });
-    expect(customer.id).toBe('CUS-0001');
-    expect(customer.customerType).toBe('rekanan');
-    expect(customer.partnerFeePct).toBe(0.05);
-
+  it('maps product costs and admin transaction profit details', () => {
     const catalog = mapBackendCatalogItems(
       [{ product_id: 'ACC-0001', product_name: 'Busi NGK', selling_price: 25000 }],
       [],

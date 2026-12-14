@@ -43,18 +43,6 @@ export function mapBackendCategory(raw) {
   };
 }
 
-export function mapBackendCustomer(raw) {
-  return {
-    id: raw.customerId || raw.customer_id,
-    name: raw.customer_name || raw.customerName || '',
-    customerType: fromBackendCustomerType(raw.customerType || raw.customer_type),
-    phone: raw.phone || '',
-    preferredBranchId: raw.preferredBranchId || raw.preferred_branch_id || null,
-    partnerFeePct: Number(raw.partner_fee_pct ?? raw.partnerFeePct ?? 0),
-    isActive: raw.is_active !== false,
-  };
-}
-
 export function mapBackendCatalogItems(
   products = [],
   services = [],
