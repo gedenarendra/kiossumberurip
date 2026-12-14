@@ -1,6 +1,6 @@
 import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useToastState } from '@/context/toast/ToastContext';
+import { useToastState } from '@/context/toast/useToast';
 
 export function ToastList({ toasts: propToasts, onDismiss: propOnDismiss }) {
   const { toasts: ctxToasts, removeToast } = useToastState();

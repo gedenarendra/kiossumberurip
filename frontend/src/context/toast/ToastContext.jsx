@@ -1,15 +1,11 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-
-const ToastActionsContext = createContext(null);
-const ToastStateContext = createContext(null);
+import { ToastActionsContext, ToastStateContext } from '@/context/toast/useToast';
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
@@ -63,24 +59,4 @@ export function ToastProvider({ children }) {
       <ToastStateContext.Provider value={stateValue}>{children}</ToastStateContext.Provider>
     </ToastActionsContext.Provider>
   );
-}
-
-export function useToast() {
-  const context = useContext(ToastActionsContext);
-  if (!context) {
-    throw new Error('useToast must be used within ToastProvider');
-  }
-  return context;
-}
-
-export function useOptionalToast() {
-  return useContext(ToastActionsContext);
-}
-
-export function useToastState() {
-  const context = useContext(ToastStateContext);
-  if (!context) {
-    throw new Error('useToastState must be used within ToastProvider');
-  }
-  return context;
 }

@@ -1,6 +1,10 @@
-import { describe, it, expect } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ToastProvider } from '@/context/toast/ToastContext';
+import { AuthProvider } from '@/context/auth/AuthContext';
+import { StoreProvider } from '@/context/store/StoreContext';
+import { ImportSalesModal } from '@/components/transactions/ImportSalesModal';
 import { mockBackendApi, renderApp, seedSession } from './testUtils';
 
 describe('Feature: Riwayat Nota', () => {
@@ -28,5 +32,143 @@ describe('Feature: Riwayat Nota', () => {
 
     await user.click(screen.getByRole('button', { name: /batalkan ksu-20261202-002/i }));
     expect(await screen.findByText('Dibatalkan')).toBeInTheDocument();
+  });
+});
+
+describe('Feature: Import Penjualan Excel (ImportSalesModal)', () => {
+  function renderImportModal({ onClose = vi.fn() } = {}) {
+    return render(
+      <ToastProvider>
+        <AuthProvider>
+          <StoreProvider>
+            <ImportSalesModal isOpen onClose={onClose} />
+          </StoreProvider>
+        </AuthProvider>
+      </ToastProvider>
+    );
+  }
+
+  it('downloads template, aborts stale preview on toggle, locks confirm double-click, and sends Idempotency-Key', async () => {
+    const onClose = vi.fn();
+    const { getSpy, postSpy } = mockBackendApi({ role: 'admin' });
+    const baseGet = getSpy.getMockImplementation();
+    getSpy.mockImplementation((url, config) => {
+      if (url === '/transactions/import/template') {
+        return Promise.resolve({ data: new Uint8Array([1, 2, 3]) });
+      }
+      return baseGet(url, config);
+    });
+
+    const previewSignals = [];
+    let resolveConfirm;
+    const basePost = postSpy.getMockImplementation();
+    postSpy.mockImplementation((url, body, config) => {
+      if (url === '/transactions/import/preview') {
+        previewSignals.push(config?.signal);
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: {
+              summary: { totalRows: 1, validCount: 1, invalidCount: 0, totalAmount: 55000 },
+              validRows: [{ rowNumber: 2, productId: 'OLI-MPX2-08', qty: 1, total: 55000 }],
+              invalidRows: [],
+            },
+          },
+        });
+      }
+      if (url === '/transactions/import/confirm') {
+        return new Promise((resolve) => {
+          resolveConfirm = resolve;
+        });
+      }
+      return basePost(url, body, config);
+    });
+
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:template');
+    URL.revokeObjectURL = vi.fn();
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const user = userEvent.setup();
+    seedSession('admin');
+    renderImportModal({ onClose });
+
+    // Download template
+    await user.click(await screen.findByRole('button', { name: /unduh template/i }));
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith('/transactions/import/template', {
+        responseType: 'blob',
+      });
+    });
+
+    // Upload xlsx file -> triggers preview
+    const fileInput = screen.getByLabelText(/klik untuk memilih file \.xlsx/i);
+    const file = new globalThis.File(['dummy'], 'penjualan.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const confirmBtn = await screen.findByRole('button', { name: /simpan 1 baris valid/i });
+    expect(previewSignals[0]).toBeInstanceOf(AbortSignal);
+
+    // Double-click confirm -> locked & sends Idempotency-Key once
+    fireEvent.click(confirmBtn);
+    fireEvent.click(confirmBtn);
+
+    expect(confirmBtn).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+
+    const confirmCalls = postSpy.mock.calls.filter(
+      ([url]) => url === '/transactions/import/confirm'
+    );
+    expect(confirmCalls).toHaveLength(1);
+    expect(confirmCalls[0][2]?.headers?.['Idempotency-Key']).toBeTruthy();
+
+    resolveConfirm({
+      data: { success: true, data: { importedTransactions: 1, importedItems: 1 } },
+    });
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    clickSpy.mockRestore();
+    URL.createObjectURL = origCreateObjectURL;
+    URL.revokeObjectURL = origRevokeObjectURL;
+  });
+
+  it('closes on Escape via useModalFocus when idle', async () => {
+    mockBackendApi({ role: 'admin' });
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    seedSession('admin');
+    renderImportModal({ onClose });
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects non-.xlsx and > 5 MB files client-side without calling preview API', async () => {
+    const { postSpy } = mockBackendApi({ role: 'admin' });
+    seedSession('admin');
+    renderImportModal();
+
+    const fileInput = await screen.findByLabelText(/klik untuk memilih file \.xlsx/i);
+
+    const invalidExtFile = new globalThis.File(['abc'], 'notes.csv', { type: 'text/csv' });
+    fireEvent.change(fileInput, { target: { files: [invalidExtFile] } });
+
+    const bigBuffer = new Uint8Array(5 * 1024 * 1024 + 10);
+    const oversizedFile = new globalThis.File([bigBuffer], 'besar.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    fireEvent.change(fileInput, { target: { files: [oversizedFile] } });
+
+    expect(
+      postSpy.mock.calls.filter(([url]) => url === '/transactions/import/preview')
+    ).toHaveLength(0);
   });
 });

@@ -3,7 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { apiClient } from '@/lib/api';
 import { AuthProvider } from '@/context/auth/AuthContext';
-import { StoreProvider, useStore } from '@/context/store/StoreContext';
+import { StoreProvider } from '@/context/store/StoreContext';
+import { useStore } from '@/context/store/useStore';
 import { mockBackendApi, renderApp, seedSession } from './testUtils';
 
 function AnalyticsRaceHarness() {

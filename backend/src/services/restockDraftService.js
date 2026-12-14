@@ -1,7 +1,7 @@
 'use strict';
 
 const pool = require('../db/pool');
-const handoffData = require('./handoffDataService');
+const dashboardService = require('./dashboardService');
 
 const SERVICE_CATEGORY = 'Jasa servis';
 const DEFAULT_STATUS_RESTOCK = ['Habis', 'Restock segera', 'Waspada'];
@@ -205,7 +205,9 @@ async function createFromRecommendations({
     ).map((s) => String(s).trim())
   );
 
-  const recommendations = handoffData.getRestockRecommendations({ branchId });
+  const recommendations = await dashboardService.getRestockRecommendations({
+    branchId,
+  });
   const matched = recommendations.filter((row) =>
     filters.has(String(row.status_restock || '').trim())
   );
@@ -253,7 +255,7 @@ async function createFromRecommendations({
   return {
     created,
     skipped,
-    source: 'restock_recommendation.csv',
+    source: 'database',
     filter_branch_id: branchId,
     filter_status_restock: [...filters],
   };

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Wrench, AlertCircle, Loader2, Eye, EyeOff, LogIn } from 'lucide-react';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { useAuth } from '@/context/auth/useAuth';
+import { useToast } from '@/context/toast/useToast';
 import { getDefaultRouteForRole } from '@/services/auth/sessionHelpers';
 
 export function LoginPage() {

@@ -1,13 +1,12 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { useAuth } from '@/context/auth/AuthContext';
+import { useAuth } from '@/context/auth/useAuth';
+import { StoreContext } from '@/context/store/useStore';
 import {
   createRestockFromRecommendationsApi,
   fetchBranchScopedData,
@@ -36,8 +35,6 @@ import {
   updateRestockStatusAction,
 } from '@/services/store/storeActions';
 import { DEFAULT_DISCOUNT_RULE } from '@/data/appConfig';
-
-const StoreContext = createContext(null);
 
 const INITIAL_POS_CHECKOUT = {
   customerType: 'umum',
@@ -508,12 +505,4 @@ export function StoreProvider({ children }) {
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
-}
-
-export function useStore() {
-  const ctx = useContext(StoreContext);
-  if (!ctx) {
-    throw new Error('useStore must be used within StoreProvider');
-  }
-  return ctx;
 }

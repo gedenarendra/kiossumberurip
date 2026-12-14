@@ -1,10 +1,6 @@
 'use strict';
 
-const path = require('path');
-
 require('dotenv').config();
-
-const projectRoot = path.join(__dirname, '..', '..');
 
 const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -18,14 +14,6 @@ const env = {
 
   JWT_SECRET: process.env.JWT_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '8h',
-
-  /** Folder data/dashboard/ (hasil handoff:sync atau salinan manual). */
-  DASHBOARD_DATA_DIR:
-    process.env.DASHBOARD_DATA_DIR ||
-    path.join(projectRoot, 'data', 'dashboard'),
-
-  /** Opsional: path ke for_fullstack untuk npm run handoff:sync */
-  HANDOFF_FOR_FULLSTACK: process.env.HANDOFF_FOR_FULLSTACK || null,
 
   /** Integrasi AI Service (FastAPI GenAI) & Internal AI API. */
   AI_SERVICE_URL: (process.env.AI_SERVICE_URL || '').replace(/\/+$/, ''),

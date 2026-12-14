@@ -9,6 +9,15 @@ function errorHandler(err, req, res, next) {
   let message = err.message || 'Terjadi kesalahan internal';
   let details = err.details;
 
+  if (err.name === 'MulterError') {
+    status = 400;
+    code = err.code === 'LIMIT_FILE_SIZE' ? 'FILE_TOO_LARGE' : 'UPLOAD_ERROR';
+    message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Ukuran file melebihi batas maksimal 5 MB'
+        : err.message;
+  }
+
   // Pemetaan error PostgreSQL.
   if (
     err.code &&

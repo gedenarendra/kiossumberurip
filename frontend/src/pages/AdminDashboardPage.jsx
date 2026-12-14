@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Banknote,
+  FileSpreadsheet,
   Receipt,
   ShoppingBag,
   TrendingUp,
@@ -12,10 +13,11 @@ import { Layout } from '@/components/layout/Layout';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PaginationBar } from '@/components/common/PaginationBar';
+import { ImportSalesModal } from '@/components/transactions/ImportSalesModal';
 import { usePagination } from '@/hooks/ui/usePagination';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useStore } from '@/context/store/StoreContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { useAuth } from '@/context/auth/useAuth';
+import { useStore } from '@/context/store/useStore';
+import { useToast } from '@/context/toast/useToast';
 import {
   computeBranchBreakdown,
   computeDashboardSummary,
@@ -28,6 +30,7 @@ export function AdminDashboardPage() {
   const { transactions, items, dashboardAnalytics, loadDashboardAnalytics } = useStore();
   const toast = useToast();
   const [scope, setScope] = useState('all');
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const selectedBranchId = scope === 'active' && activeBranch ? String(activeBranch.id) : 'all';
 
   const { summary: backendSummary, isLoading: isLoadingBackend } = dashboardAnalytics;
@@ -72,7 +75,15 @@ export function AdminDashboardPage() {
               : 'Ringkasan keseluruhan penjualan, performa cabang, dan peringatan stok.'
           }
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsImportOpen(true)}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-light-outline-variant bg-light-surface px-3.5 py-2 text-xs font-semibold text-light-on-surface shadow-xs transition-colors hover:bg-light-surface-container"
+              >
+                <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                Import Excel (.xlsx)
+              </button>
               <label
                 htmlFor="dashboard-branch-filter"
                 className="text-xs font-semibold text-light-on-surface-variant"
@@ -283,6 +294,11 @@ export function AdminDashboardPage() {
           </section>
         </div>
       </div>
+      <ImportSalesModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        branchScopeId={selectedBranchId}
+      />
     </Layout>
   );
 }

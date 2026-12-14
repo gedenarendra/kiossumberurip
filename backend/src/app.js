@@ -11,12 +11,13 @@ const notFound = require("./middleware/notFound");
 const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
+app.set("trust proxy", 1);
 
 // Keamanan dasar.
 app.use(helmet());
 app.use(express.json({ limit: "1mb" }));
 
-// CORS whitelist.
+// CORS whitelist dengan dukungan kredensial cookie & header bisnis.
 const corsOptions = {
   origin(origin, callback) {
     // Izinkan request tanpa origin, seperti Postman dan curl.
@@ -24,8 +25,15 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    return callback(new Error(`Origin tidak diizinkan: ${origin}`));
+    const err = new Error(`Origin tidak diizinkan: ${origin}`);
+    err.status = 403;
+    err.code = "CORS_NOT_ALLOWED";
+    return callback(err);
   },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Branch-Id", "Idempotency-Key"],
+  optionsSuccessStatus: 204,
 };
 
 app.use(cors(corsOptions));

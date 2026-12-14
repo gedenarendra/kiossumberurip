@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Receipt } from 'lucide-react';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useStore } from '@/context/store/StoreContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { FileSpreadsheet, Receipt } from 'lucide-react';
+import { useAuth } from '@/context/auth/useAuth';
+import { useStore } from '@/context/store/useStore';
+import { useToast } from '@/context/toast/useToast';
 import { Layout } from '@/components/layout/Layout';
 import { PageHeader } from '@/components/common/PageHeader';
 import { SearchInput } from '@/components/common/SearchInput';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ReceiptModal } from '@/components/transactions/ReceiptModal';
+import { ImportSalesModal } from '@/components/transactions/ImportSalesModal';
 import { PaginationBar } from '@/components/common/PaginationBar';
 import { usePagination } from '@/hooks/ui/usePagination';
 import { filterTransactions } from '@/services/transaction/transactionService';
@@ -24,6 +25,7 @@ export function TransactionsPage() {
   const [branchScope, setBranchScope] = useState('active');
   const [selectedReceipt, setSelectedReceipt] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const isAdmin = user?.role === 'admin';
   const filteredTransactions = filterTransactions(transactions, {
@@ -68,39 +70,49 @@ export function TransactionsPage() {
           description="Daftar transaksi tersimpan beserta pratinjau cetak ulang nota."
           actions={
             isAdmin ? (
-              <div className="inline-flex gap-1 rounded-xl border border-light-outline-variant bg-light-surface-container p-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  aria-pressed={branchScope === 'active'}
-                  onClick={() => {
-                    setBranchScope('active');
-                    resetPage();
-                  }}
-                  className={cn(
-                    'min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
-                    branchScope === 'active'
-                      ? 'bg-shell text-on-shell'
-                      : 'text-light-on-surface-variant hover:text-light-on-surface'
-                  )}
+                  onClick={() => setIsImportOpen(true)}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-light-outline-variant bg-light-surface px-3.5 py-2 text-xs font-semibold text-light-on-surface shadow-xs transition-colors hover:bg-light-surface-container"
                 >
-                  Cabang Aktif
+                  <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                  Import Excel (.xlsx)
                 </button>
-                <button
-                  type="button"
-                  aria-pressed={branchScope === 'all'}
-                  onClick={() => {
-                    setBranchScope('all');
-                    resetPage();
-                  }}
-                  className={cn(
-                    'min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
-                    branchScope === 'all'
-                      ? 'bg-shell text-on-shell'
-                      : 'text-light-on-surface-variant hover:text-light-on-surface'
-                  )}
-                >
-                  Semua Cabang
-                </button>
+                <div className="inline-flex gap-1 rounded-xl border border-light-outline-variant bg-light-surface-container p-1">
+                  <button
+                    type="button"
+                    aria-pressed={branchScope === 'active'}
+                    onClick={() => {
+                      setBranchScope('active');
+                      resetPage();
+                    }}
+                    className={cn(
+                      'min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+                      branchScope === 'active'
+                        ? 'bg-shell text-on-shell'
+                        : 'text-light-on-surface-variant hover:text-light-on-surface'
+                    )}
+                  >
+                    Cabang Aktif
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={branchScope === 'all'}
+                    onClick={() => {
+                      setBranchScope('all');
+                      resetPage();
+                    }}
+                    className={cn(
+                      'min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+                      branchScope === 'all'
+                        ? 'bg-shell text-on-shell'
+                        : 'text-light-on-surface-variant hover:text-light-on-surface'
+                    )}
+                  >
+                    Semua Cabang
+                  </button>
+                </div>
               </div>
             ) : null
           }
@@ -221,6 +233,9 @@ export function TransactionsPage() {
       </div>
 
       <ReceiptModal transaction={selectedReceipt} onClose={() => setSelectedReceipt(null)} />
+      {isAdmin && (
+        <ImportSalesModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} />
+      )}
     </Layout>
   );
 }

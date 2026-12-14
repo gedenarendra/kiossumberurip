@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { setActiveBranchRequiredHandler, setUnauthorizedHandler } from '@/lib/api';
-import { useOptionalToast } from '@/context/toast/ToastContext';
+import { useOptionalToast } from '@/context/toast/useToast';
+import { AuthContext } from '@/context/auth/useAuth';
 import { isBranchLockedUser, matchDefaultBranch } from '@/services/auth/sessionHelpers';
 import {
   addBranchAction,
@@ -19,8 +20,6 @@ import {
   saveStoredBranches,
   saveStoredSession,
 } from '@/context/auth/authStorage';
-
-const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(loadStoredUser);
@@ -179,12 +178,4 @@ export function AuthProvider({ children }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within AuthProvider');
-  }
-  return context;
 }

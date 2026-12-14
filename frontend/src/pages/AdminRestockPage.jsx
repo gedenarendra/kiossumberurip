@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ClipboardPlus, Check, Sparkles, Trash2 } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PaginationBar } from '@/components/common/PaginationBar';
 import { usePagination } from '@/hooks/ui/usePagination';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useStore } from '@/context/store/StoreContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { useAuth } from '@/context/auth/useAuth';
+import { useStore } from '@/context/store/useStore';
+import { useToast } from '@/context/toast/useToast';
 import { filterSparepartItems, getRestockActionFlags } from '@/services/restock/restockService';
 import { RESTOCK_STATUS_STYLES } from '@/data/appConfig';
 import { cn } from '@/lib/utils';
@@ -29,13 +29,20 @@ export function AdminRestockPage() {
 
   const spareparts = filterSparepartItems(items);
 
-  const [branchId, setBranchId] = useState(String(branches[0]?.id || 1));
-  const [itemId, setItemId] = useState(spareparts[0]?.id || '');
+  const [branchId, setBranchId] = useState('');
+  const [itemId, setItemId] = useState('');
   const [qty, setQty] = useState('10');
   const [supplier, setSupplier] = useState('');
   const [note, setNote] = useState('');
   const [isGeneratingDrafts, setIsGeneratingDrafts] = useState(false);
-  const [receivingId, setReceivingId] = useState(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [busyAction, setBusyAction] = useState(null);
+  const isCreatingRef = useRef(false);
+  const isGeneratingDraftsRef = useRef(false);
+  const busyDraftIdsRef = useRef(new Set());
+
+  const effectiveBranchId = branchId || String(branches[0]?.id || 1);
+  const effectiveItemId = itemId || spareparts[0]?.id || '';
 
   const {
     currentPage,
@@ -46,11 +53,14 @@ export function AdminRestockPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (isCreatingRef.current) return;
+    isCreatingRef.current = true;
+    setIsCreating(true);
     try {
       const created = await createRestockDraft(
         {
-          branchId,
-          itemId,
+          branchId: effectiveBranchId,
+          itemId: effectiveItemId,
           qty: Number(qty),
           supplier,
           note,
@@ -63,49 +73,68 @@ export function AdminRestockPage() {
       resetPage();
     } catch (err) {
       toast.error(err?.message || 'Gagal membuat draf restock.');
-    }
-  };
-
-  const handleAdvanceStatus = async (draft, nextStatus) => {
-    try {
-      await updateRestockStatus(draft.id, nextStatus);
-      if (nextStatus === 'Diterima') {
-        toast.success(`Stok ${draft.itemName} (+${draft.qty}) ditambahkan ke ${draft.branchName}.`);
-      } else if (nextStatus === 'ordered') {
-        toast.success(
-          `Draf restock ${draft.itemName} (+${draft.qty}) dipesan untuk ${draft.branchName}.`
-        );
-      } else {
-        toast.info(`Status restock ${draft.sku} diubah menjadi ${nextStatus}.`);
-      }
-    } catch (err) {
-      toast.error(err?.message || 'Gagal memperbarui status draf restock.');
-    }
-  };
-
-  const handleReceive = async (draft) => {
-    setReceivingId(draft.id);
-    try {
-      const received = await receiveRestockDraft(draft.id);
-      const addedQty = received?.receivedQty ?? draft.qty;
-      toast.success(`Stok ${draft.itemName} (+${addedQty}) ditambahkan ke ${draft.branchName}.`);
-    } catch (err) {
-      toast.error(err?.message || 'Gagal menandai draf restock diterima.');
     } finally {
-      setReceivingId(null);
+      isCreatingRef.current = false;
+      setIsCreating(false);
     }
   };
 
-  const handleDelete = async (draft) => {
+  const runDraftAction = async (draftId, actionType, fn) => {
+    if (busyDraftIdsRef.current.has(draftId)) return;
+    busyDraftIdsRef.current.add(draftId);
+    setBusyAction({ id: draftId, type: actionType });
     try {
-      await deleteRestockDraft(draft.id);
-      toast.info(`Draf restock ${draft.itemName} dihapus.`);
-    } catch (err) {
-      toast.error(err?.message || 'Gagal menghapus draf restock.');
+      await fn();
+    } finally {
+      busyDraftIdsRef.current.delete(draftId);
+      setBusyAction((prev) => (prev?.id === draftId ? null : prev));
     }
   };
+
+  const handleAdvanceStatus = (draft, nextStatus) =>
+    runDraftAction(draft.id, nextStatus, async () => {
+      try {
+        await updateRestockStatus(draft.id, nextStatus);
+        if (nextStatus === 'Diterima') {
+          toast.success(
+            `Stok ${draft.itemName} (+${draft.qty}) ditambahkan ke ${draft.branchName}.`
+          );
+        } else if (nextStatus === 'ordered') {
+          toast.success(
+            `Draf restock ${draft.itemName} (+${draft.qty}) dipesan untuk ${draft.branchName}.`
+          );
+        } else {
+          toast.info(`Status restock ${draft.sku} diubah menjadi ${nextStatus}.`);
+        }
+      } catch (err) {
+        toast.error(err?.message || 'Gagal memperbarui status draf restock.');
+      }
+    });
+
+  const handleReceive = (draft) =>
+    runDraftAction(draft.id, 'receive', async () => {
+      try {
+        const received = await receiveRestockDraft(draft.id);
+        const addedQty = received?.receivedQty ?? draft.qty;
+        toast.success(`Stok ${draft.itemName} (+${addedQty}) ditambahkan ke ${draft.branchName}.`);
+      } catch (err) {
+        toast.error(err?.message || 'Gagal menandai draf restock diterima.');
+      }
+    });
+
+  const handleDelete = (draft) =>
+    runDraftAction(draft.id, 'delete', async () => {
+      try {
+        await deleteRestockDraft(draft.id);
+        toast.info(`Draf restock ${draft.itemName} dihapus.`);
+      } catch (err) {
+        toast.error(err?.message || 'Gagal menghapus draf restock.');
+      }
+    });
 
   const handleGenerateDrafts = async () => {
+    if (isGeneratingDraftsRef.current) return;
+    isGeneratingDraftsRef.current = true;
     setIsGeneratingDrafts(true);
     try {
       const result = await createRestockFromRecommendations({
@@ -119,6 +148,7 @@ export function AdminRestockPage() {
     } catch (err) {
       toast.error(err?.message || 'Gagal membuat draf restock otomatis.');
     } finally {
+      isGeneratingDraftsRef.current = false;
       setIsGeneratingDrafts(false);
     }
   };
@@ -161,7 +191,7 @@ export function AdminRestockPage() {
               </label>
               <select
                 id="restock-branch"
-                value={branchId}
+                value={effectiveBranchId}
                 onChange={(e) => setBranchId(e.target.value)}
                 className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm focus:border-light-primary focus:outline-none"
               >
@@ -182,7 +212,7 @@ export function AdminRestockPage() {
               </label>
               <select
                 id="restock-item"
-                value={itemId}
+                value={effectiveItemId}
                 onChange={(e) => setItemId(e.target.value)}
                 className="mt-1 min-h-10 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 text-sm focus:border-light-primary focus:outline-none"
               >
@@ -247,10 +277,11 @@ export function AdminRestockPage() {
 
             <button
               type="submit"
-              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container"
+              disabled={isCreating}
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ClipboardPlus className="h-4 w-4" aria-hidden="true" />
-              <span>Simpan Draf Restock</span>
+              <span>{isCreating ? 'Menyimpan...' : 'Simpan Draf Restock'}</span>
             </button>
           </form>
 
@@ -266,6 +297,8 @@ export function AdminRestockPage() {
               <>
                 {paginatedDrafts.map((draft) => {
                   const actions = getRestockActionFlags(draft.status);
+                  const isBusy = busyAction?.id === draft.id;
+                  const busyType = isBusy ? busyAction.type : null;
                   return (
                     <article
                       key={draft.id}
@@ -303,49 +336,52 @@ export function AdminRestockPage() {
                         {actions.canApprove && (
                           <button
                             type="button"
+                            disabled={isBusy}
                             onClick={() => handleAdvanceStatus(draft, 'approved')}
-                            className="min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
+                            className="min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            Setujui
+                            {busyType === 'approved' ? 'Menyimpan...' : 'Setujui'}
                           </button>
                         )}
                         {actions.canOrder && (
                           <button
                             type="button"
+                            disabled={isBusy}
                             onClick={() => handleAdvanceStatus(draft, 'ordered')}
                             className={
                               actions.canOrderPrimary
-                                ? 'inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800'
-                                : 'min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high'
+                                ? 'inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40'
+                                : 'min-h-9.5 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high disabled:cursor-not-allowed disabled:opacity-40'
                             }
                           >
                             {actions.canOrderPrimary && (
                               <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             )}
-                            <span>Pesan</span>
+                            <span>{busyType === 'ordered' ? 'Menyimpan...' : 'Pesan'}</span>
                           </button>
                         )}
                         {actions.canDelete && (
                           <button
                             type="button"
+                            disabled={isBusy}
                             onClick={() => handleDelete(draft)}
                             aria-label={`Hapus draf ${draft.itemName}`}
-                            className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100"
+                            className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Hapus</span>
+                            <span>{busyType === 'delete' ? 'Menghapus...' : 'Hapus'}</span>
                           </button>
                         )}
                         {actions.canReceiveApi && (
                           <button
                             type="button"
                             onClick={() => handleReceive(draft)}
-                            disabled={receivingId === draft.id}
-                            className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-40"
+                            disabled={isBusy}
+                            className="inline-flex min-h-9.5 items-center gap-1 rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>
-                              {receivingId === draft.id ? 'Menyimpan...' : 'Tandai Diterima'}
+                              {busyType === 'receive' ? 'Menyimpan...' : 'Tandai Diterima'}
                             </span>
                           </button>
                         )}

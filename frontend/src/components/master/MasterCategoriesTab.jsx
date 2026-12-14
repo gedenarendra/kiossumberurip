@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { useStore } from '@/context/store/StoreContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { useStore } from '@/context/store/useStore';
+import { useToast } from '@/context/toast/useToast';
 import { PaginationBar } from '@/components/common/PaginationBar';
 import { usePagination } from '@/hooks/ui/usePagination';
 import { cn } from '@/lib/utils';

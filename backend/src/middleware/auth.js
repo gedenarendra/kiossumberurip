@@ -6,7 +6,28 @@ const env = require('../config/env');
 const { error } = require('../utils/response');
 const { resolveLockedBranchForUser } = require('../utils/branchCompat');
 
-// Mengambil token dari Authorization header.
+const AUTH_COOKIE_NAME = 'ksu_auth_token';
+
+function parseCookieValue(cookieHeader, name) {
+  if (!cookieHeader || typeof cookieHeader !== 'string') return null;
+  const pairs = cookieHeader.split(';');
+  for (const pair of pairs) {
+    const idx = pair.indexOf('=');
+    if (idx === -1) continue;
+    const k = pair.slice(0, idx).trim();
+    if (k === name) {
+      const rawVal = pair.slice(idx + 1).trim();
+      try {
+        return decodeURIComponent(rawVal);
+      } catch {
+        return rawVal;
+      }
+    }
+  }
+  return null;
+}
+
+// Mengambil token dari Authorization header atau cookie HttpOnly.
 function extractToken(req) {
   const header = req.headers.authorization || '';
 
@@ -14,7 +35,7 @@ function extractToken(req) {
     return header.slice(7);
   }
 
-  return null;
+  return parseCookieValue(req.headers.cookie, AUTH_COOKIE_NAME);
 }
 
 // Memastikan pengguna sudah terautentikasi.
@@ -102,6 +123,7 @@ function requireActiveBranch({ adminOptional = false } = {}) {
 }
 
 module.exports = {
+  AUTH_COOKIE_NAME,
   requireAuth,
   requireRole,
   requireActiveBranch,

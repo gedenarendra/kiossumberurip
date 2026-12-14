@@ -1,19 +1,19 @@
 'use strict';
 
-const handoffData = require('../services/handoffDataService');
+const dashboardService = require('../services/dashboardService');
 const { normalizeBranchId } = require('../utils/branchCompat');
 const { success } = require('../utils/response');
-const { syntheticMeta } = require('../utils/syntheticMeta');
 
 async function getSummary(req, res, next) {
   try {
-    const payload = handoffData.getDashboardSummary();
+    const payload = await dashboardService.getDashboardSummary();
 
     return success(res, payload, {
-      meta: syntheticMeta({
+      meta: {
+        data_source: 'database',
         periode: payload.meta?.periode,
         tanggal_data_stok: payload.meta?.tanggal_data_stok,
-      }),
+      },
     });
   } catch (error) {
     return next(error);
@@ -26,15 +26,16 @@ async function getRestockRecommendations(req, res, next) {
       req.query.branch_id || req.query.branchId
     );
 
-    const rows = handoffData.getRestockRecommendations({
+    const rows = await dashboardService.getRestockRecommendations({
       branchId,
     });
 
     return success(res, rows, {
-      meta: syntheticMeta({
+      meta: {
+        data_source: 'database',
         filter_branch_id: branchId || null,
         count: rows.length,
-      }),
+      },
     });
   } catch (error) {
     return next(error);
@@ -43,10 +44,13 @@ async function getRestockRecommendations(req, res, next) {
 
 async function getDemandForecast(req, res, next) {
   try {
-    const rows = handoffData.getDemandForecast();
+    const rows = await dashboardService.getDemandForecast();
 
     return success(res, rows, {
-      meta: syntheticMeta({ count: rows.length }),
+      meta: {
+        data_source: 'database',
+        count: rows.length,
+      },
     });
   } catch (error) {
     return next(error);

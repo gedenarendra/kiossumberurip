@@ -416,3 +416,36 @@ export async function deleteConversationApi(conversationId) {
   const res = await apiClient.delete(`/conversations/${encodeURIComponent(conversationId)}`);
   return res.data?.data || { conversationId, deleted: true };
 }
+
+export async function downloadSalesImportTemplateApi() {
+  const res = await apiClient.get('/transactions/import/template', {
+    responseType: 'blob',
+  });
+  return new Blob([res.data], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+}
+
+export async function previewSalesImportApi(file, deductStock = true, signal) {
+  const formData = new globalThis.FormData();
+  formData.append('file', file);
+  formData.append('deductStock', String(deductStock));
+  const res = await apiClient.post('/transactions/import/preview', formData, {
+    headers: { 'Content-Type': undefined },
+    timeout: 30000,
+    ...(signal ? { signal } : {}),
+  });
+  return res.data?.data || null;
+}
+
+export async function confirmSalesImportApi(rows, deductStock = true, idempotencyKey) {
+  const res = await apiClient.post(
+    '/transactions/import/confirm',
+    { rows, deductStock },
+    {
+      timeout: 60000,
+      ...(idempotencyKey ? { headers: { 'Idempotency-Key': String(idempotencyKey) } } : {}),
+    }
+  );
+  return res.data?.data || null;
+}

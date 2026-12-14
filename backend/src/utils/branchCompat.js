@@ -136,9 +136,9 @@ function resolveBranchScopeForUser(
     if (!fallback) {
       return {
         ok: false,
-        status: 400,
-        code: 'BRANCH_REQUIRED',
-        message: 'branchId wajib untuk admin jika cabang aktif belum dipilih',
+        status: 428,
+        code: 'ACTIVE_BRANCH_REQUIRED',
+        message: 'Cabang aktif belum dipilih. Pilih cabang atau kirim header X-Branch-Id.',
       };
     }
     return { ok: true, branchId: fallback };

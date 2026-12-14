@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useStore } from '@/context/store/StoreContext';
+import { useAuth } from '@/context/auth/useAuth';
+import { useStore } from '@/context/store/useStore';
 import { mapConversationMessageToUi } from '@/services/chatbot/chatbotService';
 import { toBackendCustomerType } from '@/services/api/backendMappers';
 import {

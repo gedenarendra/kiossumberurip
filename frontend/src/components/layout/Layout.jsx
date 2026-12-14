@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, Wrench, LogOut, Store, HelpCircle, Menu, X } from 'lucide-react';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useToast } from '@/context/toast/ToastContext';
-import { useStore } from '@/context/store/StoreContext';
+import { useAuth } from '@/context/auth/useAuth';
+import { useToast } from '@/context/toast/useToast';
+import { useStore } from '@/context/store/useStore';
 import { getEmployeeTypeLabel, getNavItemsForRole } from '@/services/auth/sessionHelpers';
 import { ChatbotWidget } from '@/components/chatbot/ChatbotWidget';
 import { SidebarNav } from '@/components/layout/SidebarNav';

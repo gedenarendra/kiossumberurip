@@ -1,7 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { useAuth } from '@/context/auth/useAuth';
+import { useToast } from '@/context/toast/useToast';
 import { getDefaultRouteForRole } from '@/services/auth/sessionHelpers';
 
 export function ProtectedRoute({ allowedRoles, children }) {

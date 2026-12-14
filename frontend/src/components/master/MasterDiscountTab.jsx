@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useStore } from '@/context/store/StoreContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { useStore } from '@/context/store/useStore';
+import { useToast } from '@/context/toast/useToast';
 import { CUSTOMER_TYPES, CUSTOMER_TYPE_DESCRIPTIONS } from '@/data/appConfig';
 import {
   buildCategoryLimitsState,

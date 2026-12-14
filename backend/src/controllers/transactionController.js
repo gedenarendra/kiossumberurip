@@ -1,6 +1,7 @@
 'use strict';
 
 const transactionService = require('../services/transactionService');
+const { runIdempotent } = require('../services/idempotencyService');
 const { success, error } = require('../utils/response');
 const { syntheticMeta } = require('../utils/syntheticMeta');
 const {
@@ -28,7 +29,8 @@ function receiptBranchScope(user) {
 async function createTransaction(req, res, next) {
   try {
     const body = req.body;
-    const scope = resolveBranchForTransaction(req.user, body.branchId);
+    const requestedBranchId = body.branchId ?? req.get('x-branch-id');
+    const scope = resolveBranchForTransaction(req.user, requestedBranchId);
 
     if (!scope.ok) {
       return error(res, {
@@ -38,24 +40,38 @@ async function createTransaction(req, res, next) {
       });
     }
 
-    const result = await transactionService.createTransaction({
-      user: req.user,
-      branchId: scope.branchId,
-      customerType: body.customerType,
-      customerId: body.customerId,
-      items: body.items,
-      paymentMethod: body.paymentMethod,
-      paymentAmount: body.paymentAmount,
-      discountReason: body.discountReason,
+    const idempotencyKey = req.get('idempotency-key') || null;
+    const { status, body: payload } = await runIdempotent({
+      scope: 'create_transaction',
+      userId: req.user?.sub,
+      key: idempotencyKey,
+      execute: async () => {
+        const result = await transactionService.createTransaction({
+          user: req.user,
+          branchId: scope.branchId,
+          customerType: body.customerType,
+          customerId: body.customerId,
+          items: body.items,
+          paymentMethod: body.paymentMethod,
+          paymentAmount: body.paymentAmount,
+          discountReason: body.discountReason,
+        });
+
+        return {
+          status: 201,
+          body: {
+            success: true,
+            data: result,
+            meta: syntheticMeta({
+              transactionId: result.transactionId,
+              branchId: result.branchId,
+            }),
+          },
+        };
+      },
     });
 
-    return success(res, result, {
-      status: 201,
-      meta: syntheticMeta({
-        transactionId: result.transactionId,
-        branchId: result.branchId,
-      }),
-    });
+    return res.status(status).json(payload);
   } catch (err) {
     return next(err);
   }
@@ -64,7 +80,7 @@ async function createTransaction(req, res, next) {
 async function listTransactions(req, res, next) {
   try {
     const q = req.validatedQuery || req.query;
-    const scope = resolveBranchScope(req.user, q.branchId, 'read');
+    const scope = resolveBranchScope(req.user, q.branchId ?? req.get('x-branch-id'), 'read');
 
     if (!scope.ok) {
       return error(res, {

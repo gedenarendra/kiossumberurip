@@ -6,9 +6,9 @@ import { SearchInput } from '@/components/common/SearchInput';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PaginationBar } from '@/components/common/PaginationBar';
 import { usePagination } from '@/hooks/ui/usePagination';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useStore } from '@/context/store/StoreContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { useAuth } from '@/context/auth/useAuth';
+import { useStore } from '@/context/store/useStore';
+import { useToast } from '@/context/toast/useToast';
 import {
   computeStockRiskCounts,
   filterInventorySpareparts,

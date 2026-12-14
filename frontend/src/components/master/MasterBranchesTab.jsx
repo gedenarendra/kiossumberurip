@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
-import { useAuth } from '@/context/auth/AuthContext';
-import { useToast } from '@/context/toast/ToastContext';
+import { useAuth } from '@/context/auth/useAuth';
+import { useToast } from '@/context/toast/useToast';
 import { PaginationBar } from '@/components/common/PaginationBar';
 import { usePagination } from '@/hooks/ui/usePagination';
 import { cn } from '@/lib/utils';
