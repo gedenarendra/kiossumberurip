@@ -14,11 +14,17 @@ export function PosCartPanel({
   isCashShort,
   shortfallAmount = 0,
   onUpdateQty,
+  onUpdateDiscount,
   onRemoveFromCart,
   onSubmit,
 }) {
   const { customerType, customerName, paymentMethod, paidAmountInput } = posCheckout;
   const totalItemCount = getCartItemCount(cart);
+  const isNegotiable = customerType === 'umum' || customerType === 'pemerintahan';
+  const activeFactor =
+    discountRule?.isActive === false
+      ? 0
+      : Number(discountRule?.multiplierByType?.[customerType] ?? (customerType === 'umum' ? 0 : 1));
 
   return (
     <aside aria-label="Keranjang transaksi" className="lg:col-span-5 xl:col-span-4">
@@ -45,48 +51,80 @@ export function PosCartPanel({
           </div>
         ) : (
           <ul className="divide-y divide-light-outline-variant py-2">
-            {cart.map((entry) => (
-              <li key={entry.itemId} className="flex items-center justify-between gap-2 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-light-on-surface">
-                    {entry.name}
-                  </p>
-                  <p className="text-xs text-light-on-surface-variant tabular-nums">
-                    {formatRupiah(entry.unitPrice)} / unit
-                  </p>
-                </div>
+            {cart.map((entry) => {
+              const maxPct = Math.max(0, Number(entry.maxDiscountPct ?? 0));
+              const defaultPct = Math.round(maxPct * activeFactor * 100) / 100;
+              return (
+                <li key={entry.itemId} className="space-y-1.5 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-light-on-surface">
+                        {entry.name}
+                      </p>
+                      <p className="text-xs text-light-on-surface-variant tabular-nums">
+                        {formatRupiah(entry.unitPrice)} / unit
+                      </p>
+                    </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onUpdateQty(entry.itemId, -1)}
-                    aria-label={`Kurangi jumlah ${entry.name}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
-                  >
-                    <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <span className="w-7 text-center text-xs font-bold tabular-nums">
-                    {entry.qty}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateQty(entry.itemId, 1)}
-                    aria-label={`Tambah jumlah ${entry.name}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveFromCart(entry.itemId)}
-                    aria-label={`Hapus ${entry.name} dari keranjang`}
-                    className="ml-1 flex h-8 w-8 items-center justify-center rounded-lg text-light-outline hover:bg-light-error-container hover:text-light-on-error-container"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </li>
-            ))}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateQty(entry.itemId, -1)}
+                        aria-label={`Kurangi jumlah ${entry.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
+                      >
+                        <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <span className="w-7 text-center text-xs font-bold tabular-nums">
+                        {entry.qty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateQty(entry.itemId, 1)}
+                        aria-label={`Tambah jumlah ${entry.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveFromCart(entry.itemId)}
+                        aria-label={`Hapus ${entry.name} dari keranjang`}
+                        className="ml-1 flex h-8 w-8 items-center justify-center rounded-lg text-light-outline hover:bg-light-error-container hover:text-light-on-error-container"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {maxPct > 0 && onUpdateDiscount && (
+                    <div className="flex items-center justify-between gap-2 pl-0.5 text-[11px] text-light-on-surface-variant">
+                      <span>
+                        {isNegotiable
+                          ? `Diskon item (maks ${maxPct}%):`
+                          : `Diskon otomatis: ${defaultPct}%`}
+                      </span>
+                      {isNegotiable && (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min="0"
+                            max={maxPct}
+                            step="0.5"
+                            aria-label={`Diskon persen ${entry.name}`}
+                            value={entry.requestedDiscountPct ?? ''}
+                            placeholder={String(defaultPct)}
+                            onChange={(e) => onUpdateDiscount(entry.itemId, e.target.value)}
+                            className="w-16 rounded-md border border-light-outline-variant bg-light-surface px-1.5 py-0.5 text-right text-xs text-light-on-surface tabular-nums focus:border-light-primary focus:outline-none"
+                          />
+                          <span>%</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
 
@@ -128,9 +166,13 @@ export function PosCartPanel({
                   >
                     <span className="block">{type.label}</span>
                     <span className="block text-[10px] font-medium opacity-80 tabular-nums">
-                      {hasDiscount
-                        ? `SC ${typeRates.partsPercent}% · Jasa ${typeRates.servicePercent}%`
-                        : 'Harga Normal (0%)'}
+                      {discountRule?.multiplierByType
+                        ? type.id === 'umum' || !hasDiscount
+                          ? 'Harga Normal (0%)'
+                          : `${typeRates.partsPercent}% Batas Produk`
+                        : hasDiscount
+                          ? `SC ${typeRates.partsPercent}% · Jasa ${typeRates.servicePercent}%`
+                          : 'Harga Normal (0%)'}
                     </span>
                   </button>
                 );

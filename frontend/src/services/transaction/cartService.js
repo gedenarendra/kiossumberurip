@@ -70,6 +70,21 @@ export function updateCartItemQty(cart, items, itemId, branchId, delta) {
     .filter(Boolean);
 }
 
+export function updateCartItemDiscount(cart, itemId, rawDiscountPct) {
+  return cart.map((entry) => {
+    if (entry.itemId !== itemId) return entry;
+    if (rawDiscountPct === '' || rawDiscountPct === null || rawDiscountPct === undefined) {
+      const next = { ...entry };
+      delete next.requestedDiscountPct;
+      return next;
+    }
+    const maxPct = Math.max(0, Number(entry.maxDiscountPct ?? 0));
+    const parsed = Number(rawDiscountPct);
+    const clamped = Number.isFinite(parsed) ? Math.min(Math.max(0, parsed), maxPct) : 0;
+    return { ...entry, requestedDiscountPct: clamped };
+  });
+}
+
 /**
  * Resolve active parts & service discount percentages for a customer type.
  */
@@ -100,12 +115,19 @@ export function calculateCartTotals(cartItems, customerType, discountRule = DEFA
       discountRule.isActive === false
         ? 0
         : Number(discountRule.multiplierByType[customerType] ?? 0);
-    const maxCap = customerType === 'rekanan' ? 15 : 100;
 
     for (const entry of cartItems) {
       const lineSubtotal = entry.subtotal ?? entry.unitPrice * entry.qty;
       subtotal += lineSubtotal;
-      const itemPct = Math.min(Math.max(0, Number(entry.maxDiscountPct ?? 0)) * factor, maxCap);
+      const productMax = Math.max(0, Number(entry.maxDiscountPct ?? 0));
+      const hasCustomPct =
+        entry.requestedDiscountPct !== undefined &&
+        entry.requestedDiscountPct !== '' &&
+        entry.requestedDiscountPct !== null &&
+        discountRule.isActive !== false;
+      const itemPct = hasCustomPct
+        ? Math.min(Math.max(0, Number(entry.requestedDiscountPct) || 0), productMax)
+        : Math.min(productMax * factor, 100);
       const lineDiscount = Math.round(lineSubtotal * (itemPct / 100));
       if (entry.category === 'Jasa') {
         serviceSubtotal += lineSubtotal;

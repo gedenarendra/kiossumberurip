@@ -88,7 +88,7 @@ Menghitung aturan diskon dan estimasi harga setelah diskon menggunakan `discount
 
 - **Query Parameters:**
   - `product_id` _(wajib, string max 10 karakter)_
-  - `customer_type` _(opsional, default `'umum'`)_ — nilai valid: `umum | rekanan | keluarga | pemerintah | general | partner`
+  - `customer_type` _(opsional, default `'umum'`)_ — nilai valid: `umum | rekanan | keluarga | pemerintah | pemerintahan | general | partner`
 - **Response `200 OK`:**
   ```json
   {
@@ -96,15 +96,15 @@ Menghitung aturan diskon dan estimasi harga setelah diskon menggunakan `discount
     "product_name": "Aki GS Astra",
     "customer_type": "rekanan",
     "mode": "otomatis",
-    "default_discount_pct": 10,
-    "maximum_discount_pct": 15,
+    "default_discount_pct": 8,
+    "maximum_discount_pct": 8,
     "selling_price": 38500,
-    "estimated_price_after_default_discount": 34650,
-    "estimated_price_after_max_discount": 32725,
+    "estimated_price_after_default_discount": 35420,
+    "estimated_price_after_max_discount": 35420,
     "currency": "IDR"
   }
   ```
-  _(Jika aturan diskon berstatus nonaktif, `mode` bernilai `'inactive'` dan persentase diskon bernilai `0`.)_
+  _(Menggunakan rumus pengali `discount_rules.default_pct_of_limit / 100 × product.discount_percentage`, dengan cap kategori & cap 15% untuk `rekanan`. Jika aturan diskon berstatus nonaktif, `mode` bernilai `'inactive'` dan persentase diskon bernilai `0`.)_
 - **Error:**
   - `400 VALIDATION_ERROR` — parameter tidak valid.
   - `404 PRODUCT_NOT_FOUND` — produk tidak ditemukan atau nonaktif.

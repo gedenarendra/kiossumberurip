@@ -2,12 +2,10 @@
 
 const pool = require('../db/pool');
 
-/** Batas diskon rekanan — API Contract / Project Plan. */
-const REKANAN_MAX_DISCOUNT_PCT = 15;
-
 const CUSTOMER_ALIASES = {
   general: 'umum',
   partner: 'rekanan',
+  pemerintahan: 'pemerintah',
 };
 
 function normalizeCustomerType(raw) {
@@ -87,16 +85,17 @@ function resolveLineDiscountPct({
   requestedDiscountPct,
 }) {
   const productMax = Number(product.discount_percentage) || 0;
-  const categoryMax = Number(product.standard_discount_max_pct);
+  const hasCategoryMax =
+    product.standard_discount_max_pct !== null &&
+    product.standard_discount_max_pct !== undefined;
+  const categoryMax = hasCategoryMax
+    ? Number(product.standard_discount_max_pct)
+    : NaN;
 
   let allowedMax = productMax;
 
   if (Number.isFinite(categoryMax)) {
     allowedMax = Math.min(allowedMax, categoryMax);
-  }
-
-  if (customerType === 'rekanan') {
-    allowedMax = Math.min(allowedMax, REKANAN_MAX_DISCOUNT_PCT);
   }
 
   const defaultFactor = Number(rule.default_pct_of_limit) / 100;

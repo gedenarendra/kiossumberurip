@@ -19,7 +19,7 @@ const internalDiscountQuery = Joi.object({
   customer_type: Joi.string()
     .trim()
     .lowercase()
-    .valid('umum', 'rekanan', 'keluarga', 'pemerintah', 'general', 'partner')
+    .valid('umum', 'rekanan', 'keluarga', 'pemerintah', 'pemerintahan', 'general', 'partner')
     .default('umum'),
 });
 

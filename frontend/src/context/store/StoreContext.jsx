@@ -15,7 +15,11 @@ import {
   fetchRestockRecommendationsApi,
   fetchStoreInitialData,
 } from '@/services/api/backendServices';
-import { addItemToCart, updateCartItemQty } from '@/services/transaction/cartService';
+import {
+  addItemToCart,
+  updateCartItemDiscount,
+  updateCartItemQty,
+} from '@/services/transaction/cartService';
 import { editCategory } from '@/services/catalog/categoryBranchService';
 import { setBranchStock } from '@/services/catalog/stockService';
 import {
@@ -281,6 +285,22 @@ export function StoreProvider({ children }) {
     setCart(nextCart);
   }, []);
 
+  const updateCartDiscount = useCallback((itemId, requestedDiscountPct) => {
+    const nextCart = updateCartItemDiscount(cartRef.current, itemId, requestedDiscountPct);
+    setCart(nextCart);
+  }, []);
+
+  const resetCartDiscounts = useCallback(() => {
+    setCart((prev) =>
+      prev.map((entry) => {
+        if (entry.requestedDiscountPct === undefined) return entry;
+        const next = { ...entry };
+        delete next.requestedDiscountPct;
+        return next;
+      })
+    );
+  }, []);
+
   const removeFromCart = useCallback((itemId) => {
     setCart((prev) => prev.filter((c) => c.itemId !== itemId));
   }, []);
@@ -450,6 +470,8 @@ export function StoreProvider({ children }) {
       updatePosCheckout,
       addToCart,
       updateCartQty,
+      updateCartDiscount,
+      resetCartDiscounts,
       removeFromCart,
       clearCart,
       createTransaction,
@@ -484,6 +506,8 @@ export function StoreProvider({ children }) {
       updatePosCheckout,
       addToCart,
       updateCartQty,
+      updateCartDiscount,
+      resetCartDiscounts,
       removeFromCart,
       clearCart,
       createTransaction,

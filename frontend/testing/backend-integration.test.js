@@ -344,8 +344,8 @@ describe('Backend API Contract Integration & Mappers', () => {
     ];
 
     expect(calculateCartTotals(cart, 'umum', rule).discount).toBe(0);
-    // rekanan: Oli 12% + Kampas capped 15% = 27.000
-    expect(calculateCartTotals(cart, 'rekanan', rule).discount).toBe(27000);
+    // rekanan: Oli 12% + Kampas 20% = 32.000
+    expect(calculateCartTotals(cart, 'rekanan', rule).discount).toBe(32000);
     // keluarga: Oli 12% + Kampas 20% = 32.000
     expect(calculateCartTotals(cart, 'keluarga', rule).discount).toBe(32000);
     // pemerintah: 75% * 12% (9%) + 75% * 20% (15%) = 24.000

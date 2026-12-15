@@ -76,9 +76,8 @@ export function MasterDiscountTab() {
 
   const handleSaveCategoryLimit = async (cat) => {
     const entry = categoryLimits[cat.id] || {};
-    const minPct = Number(entry.minPct ?? 0);
     const maxPct = Number(entry.maxPct ?? 0);
-    const limitError = validateCategoryDiscountLimits(minPct, maxPct);
+    const limitError = validateCategoryDiscountLimits(0, maxPct);
     if (limitError) {
       toast.error(limitError);
       return;
@@ -87,7 +86,7 @@ export function MasterDiscountTab() {
     setSavingCategoryId(cat.id);
     try {
       await updateCategory(cat.id, {
-        standardDiscountMinPct: minPct,
+        standardDiscountMinPct: 0,
         standardDiscountMaxPct: maxPct,
       });
       toast.success(`Batas diskon kategori "${cat.name}" diperbarui.`);
@@ -172,11 +171,7 @@ export function MasterDiscountTab() {
                             : 'bg-light-surface-container text-light-on-surface-variant'
                       )}
                     >
-                      {isUmum
-                        ? 'Tetap 0%'
-                        : isActive
-                          ? `${multiplierVal}% dari batas`
-                          : 'Nonaktif'}
+                      {isUmum ? 'Tetap 0%' : isActive ? `${multiplierVal}% dari batas` : 'Nonaktif'}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-light-on-surface-variant">
@@ -268,8 +263,7 @@ export function MasterDiscountTab() {
               Batas Diskon Standar per Kategori
             </h2>
             <p className="mt-0.5 text-xs text-light-on-surface-variant">
-              Atur batas minimum dan maksimum persentase diskon standar untuk setiap kategori produk
-              atau jasa.
+              Atur batas maksimum persentase diskon standar untuk setiap kategori produk atau jasa.
             </p>
           </div>
 
@@ -278,33 +272,18 @@ export function MasterDiscountTab() {
               <thead className="border-b border-light-outline-variant bg-light-surface-container-low text-xs font-semibold text-light-on-surface-variant">
                 <tr>
                   <th className="px-4 py-2.5">Kategori</th>
-                  <th className="px-4 py-2.5 text-center">Diskon Min (%)</th>
                   <th className="px-4 py-2.5 text-center">Diskon Maks (%)</th>
                   <th className="px-4 py-2.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
                 {categories.map((cat) => {
-                  const entry = categoryLimits[cat.id] || { minPct: '0', maxPct: '15' };
+                  const entry = categoryLimits[cat.id] || { maxPct: '15' };
                   const isCatSaving = savingCategoryId === cat.id;
                   return (
                     <tr key={cat.id} className="hover:bg-light-surface-container-low">
                       <td className="px-4 py-2.5 font-semibold text-light-on-surface">
                         {cat.name}
-                      </td>
-                      <td className="px-4 py-2.5 text-center">
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="0.5"
-                          aria-label={`Diskon Min ${cat.name}`}
-                          value={entry.minPct}
-                          onChange={(e) =>
-                            handleCategoryLimitChange(cat.id, 'minPct', e.target.value)
-                          }
-                          className="min-h-9 w-20 rounded-lg border border-light-outline-variant bg-light-surface px-2 py-1 text-center text-xs tabular-nums focus:border-light-primary focus:outline-none"
-                        />
                       </td>
                       <td className="px-4 py-2.5 text-center">
                         <input

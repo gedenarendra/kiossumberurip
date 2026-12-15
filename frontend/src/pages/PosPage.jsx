@@ -36,6 +36,8 @@ export function PosPage() {
     updatePosCheckout,
     addToCart,
     updateCartQty,
+    updateCartDiscount,
+    resetCartDiscounts,
     removeFromCart,
     createTransaction,
   } = useStore();
@@ -220,7 +222,12 @@ export function PosPage() {
           <PosCartPanel
             cart={cart}
             posCheckout={posCheckout}
-            onUpdateCheckout={updatePosCheckout}
+            onUpdateCheckout={(updates) => {
+              if (updates.customerType && updates.customerType !== customerType) {
+                resetCartDiscounts?.();
+              }
+              updatePosCheckout(updates);
+            }}
             discountRule={discountRule}
             totals={totals}
             activeCustomerConfig={activeCustomerConfig}
@@ -229,6 +236,7 @@ export function PosPage() {
             isCashShort={isCashShort}
             shortfallAmount={shortfallAmount}
             onUpdateQty={handleUpdateQty}
+            onUpdateDiscount={updateCartDiscount}
             onRemoveFromCart={removeFromCart}
             onSubmit={handleCheckout}
           />
