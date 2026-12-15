@@ -162,7 +162,9 @@ describe('Services: Best Case, Edge Case, Worst Case & Data Validation', () => {
 
     const summary = computeDashboardSummary(TEST_TRANSACTIONS, TEST_ITEMS, TEST_BRANCHES, 'all');
     expect(summary.count).toBe(3);
-    expect(computeDashboardSummary(TEST_TRANSACTIONS, TEST_ITEMS, TEST_BRANCHES, '3').totalRevenue).toBe(45000);
+    expect(
+      computeDashboardSummary(TEST_TRANSACTIONS, TEST_ITEMS, TEST_BRANCHES, '3').totalRevenue
+    ).toBe(45000);
     expect(computeBranchBreakdown(TEST_BRANCHES, TEST_TRANSACTIONS, TEST_ITEMS)).toHaveLength(3);
   });
 
@@ -170,9 +172,9 @@ describe('Services: Best Case, Edge Case, Worst Case & Data Validation', () => {
     expect(() =>
       normalizeDiscountRule({
         isActive: true,
-        ratesByType: { rekanan: { partsPercent: 30, servicePercent: 0 } },
+        ratesByType: { rekanan: { partsPercent: 120, servicePercent: 0 } },
       })
-    ).toThrow(/antara 0% hingga 25%/i);
+    ).toThrow(/antara 0% hingga 100%/i);
     expect(validateCategoryDiscountLimits(20, 10)).toMatch(/0%–100%/i);
 
     const editedCats = editCategory(TEST_CATEGORIES, 'cat-1', { name: 'Sparepart Utama' });

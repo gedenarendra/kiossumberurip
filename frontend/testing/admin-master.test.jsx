@@ -76,27 +76,25 @@ describe('Feature: Master Data Katalog', () => {
     await user.click(screen.getByRole('button', { name: /simpan kategori/i }));
     expect(screen.getByText('Aksesoris')).toBeInTheDocument();
 
-    // Discount Rule tab (ranges: Rekanan/Pemerintahan 0-25%, Keluarga 0-100%, slider + numeric input)
+    // Discount Rule tab (multiplier 0-100% of product discount limit, slider + numeric input)
     await user.click(screen.getByRole('tab', { name: 'Aturan Diskon' }));
-    const partsInputs = screen.getAllByLabelText(/^diskon suku cadang \(%\)$/i);
-    const serviceInputs = screen.getAllByLabelText(/^diskon jasa \(%\)$/i);
-    expect(partsInputs[0]).toHaveAttribute('max', '25');
-    expect(partsInputs[1]).toHaveAttribute('max', '100');
-    expect(partsInputs[2]).toHaveAttribute('max', '25');
+    const multiplierInputs = screen.getAllByLabelText(/^pengali batas diskon \(%\)$/i);
+    expect(multiplierInputs[0]).toHaveAttribute('max', '100');
+    expect(multiplierInputs[1]).toHaveAttribute('max', '100');
+    expect(multiplierInputs[2]).toHaveAttribute('max', '100');
 
-    fireEvent.change(partsInputs[0], { target: { value: '15' } });
-    fireEvent.change(serviceInputs[0], { target: { value: '5' } });
-    fireEvent.change(screen.getByLabelText(/geser diskon suku cadang.*keluarga/i), {
+    fireEvent.change(multiplierInputs[0], { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/geser pengali batas diskon \(%\).*keluarga/i), {
       target: { value: '80' },
     });
-    expect(partsInputs[1]).toHaveValue(80);
+    expect(multiplierInputs[1]).toHaveValue(80);
     await user.click(screen.getByRole('button', { name: /simpan aturan diskon/i }));
     expect(screen.getByText(/aturan diskon pelanggan disimpan/i)).toBeInTheDocument();
 
-    // Worst case: Rekanan > 25% rejected
-    fireEvent.change(partsInputs[0], { target: { value: '30' } });
+    // Worst case: > 100% rejected
+    fireEvent.change(multiplierInputs[0], { target: { value: '120' } });
     await user.click(screen.getByRole('button', { name: /simpan aturan diskon/i }));
-    expect(screen.getByText(/mitra rekanan harus antara 0% hingga 25%/i)).toBeInTheDocument();
+    expect(screen.getByText(/mitra rekanan harus antara 0% hingga 100%/i)).toBeInTheDocument();
   });
 
   it('paginates Master Data tables at 7 items per page with Halaman 2, Sebelumnya, and Berikutnya', async () => {

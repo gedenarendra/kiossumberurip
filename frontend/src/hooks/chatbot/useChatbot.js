@@ -92,7 +92,7 @@ export function useChatbot({ isOpen, onForceScroll }) {
     listConversationsApi({ page: 1, limit: 10 })
       .then(async ({ conversations: list }) => {
         if (cancelled) return;
-        setConversations(list);
+        setConversations(Array.isArray(list) ? list : []);
         if (list.length > 0) {
           const latestId = list[0].conversationId;
           setActiveConversationId(latestId);
@@ -138,7 +138,9 @@ export function useChatbot({ isOpen, onForceScroll }) {
       e.stopPropagation();
       try {
         await deleteConversationApi(convId);
-        setConversations((prev) => prev.filter((c) => c.conversationId !== convId));
+        setConversations((prev) =>
+        (Array.isArray(prev) ? prev : []).filter((c) => c.conversationId !== convId)
+      );
         if (activeConversationId === convId) {
           setActiveConversationId(null);
           setApiMessages([]);
@@ -181,7 +183,7 @@ export function useChatbot({ isOpen, onForceScroll }) {
           const created = await createConversationApi();
           convId = created.conversationId;
           setActiveConversationId(convId);
-          setConversations((prev) => [created, ...prev]);
+          setConversations((prev) => [created, ...(Array.isArray(prev) ? prev : [])]);
         }
 
         const idempotencyKey = makeUuid();

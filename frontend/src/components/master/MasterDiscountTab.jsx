@@ -34,12 +34,12 @@ export function MasterDiscountTab() {
     setCategoryLimits(buildCategoryLimitsState(categories));
   }
 
-  const handleRateChange = (typeId, field, value) => {
+  const handleMultiplierChange = (typeId, value) => {
     setRates((prev) => ({
       ...prev,
       [typeId]: {
-        ...prev[typeId],
-        [field]: value,
+        partsPercent: value,
+        servicePercent: value,
       },
     }));
   };
@@ -120,8 +120,8 @@ export function MasterDiscountTab() {
               </span>
             </div>
             <p className="mt-1 text-xs text-light-on-surface-variant">
-              Atur persentase diskon Suku Cadang dan Jasa secara terpisah untuk tiap tipe pelanggan
-              (Umum selalu 0%).
+              Atur persentase pengali terhadap batas diskon masing-masing produk/kategori (Umum
+              selalu 0%, Rekanan/Keluarga 100%, Pemerintahan 75%).
             </p>
           </div>
 
@@ -140,8 +140,7 @@ export function MasterDiscountTab() {
         <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-light-outline-variant bg-light-surface shadow-sm sm:grid-cols-2 xl:grid-cols-4">
           {CUSTOMER_TYPES.map((type, index) => {
             const isUmum = type.id === 'umum';
-            const partsVal = isUmum ? 0 : Number(rates[type.id]?.partsPercent ?? 0);
-            const serviceVal = isUmum ? 0 : Number(rates[type.id]?.servicePercent ?? 0);
+            const multiplierVal = isUmum ? 0 : Number(rates[type.id]?.partsPercent ?? 0);
 
             return (
               <section
@@ -176,7 +175,7 @@ export function MasterDiscountTab() {
                       {isUmum
                         ? 'Tetap 0%'
                         : isActive
-                          ? `SC ${partsVal}% · Jasa ${serviceVal}%`
+                          ? `${multiplierVal}% dari batas`
                           : 'Nonaktif'}
                     </span>
                   </div>
@@ -189,15 +188,7 @@ export function MasterDiscountTab() {
                   <div className="mt-4 space-y-3 border-t border-light-outline-variant pt-4">
                     <div>
                       <span className="block text-xs font-semibold text-light-on-surface-variant">
-                        Diskon Suku Cadang (%)
-                      </span>
-                      <div className="mt-1 flex min-h-10 items-center rounded-lg border border-light-outline-variant bg-light-surface-container px-3 py-1.5 text-sm font-medium text-light-on-surface-variant tabular-nums">
-                        0% (Harga Normal)
-                      </div>
-                    </div>
-                    <div>
-                      <span className="block text-xs font-semibold text-light-on-surface-variant">
-                        Diskon Jasa (%)
+                        Pengali Batas Diskon (%)
                       </span>
                       <div className="mt-1 flex min-h-10 items-center rounded-lg border border-light-outline-variant bg-light-surface-container px-3 py-1.5 text-sm font-medium text-light-on-surface-variant tabular-nums">
                         0% (Harga Normal)
@@ -206,30 +197,18 @@ export function MasterDiscountTab() {
                   </div>
                 ) : (
                   <div className="mt-4 space-y-3 border-t border-light-outline-variant pt-4">
-                    {[
-                      {
-                        field: 'partsPercent',
-                        label: 'Diskon Suku Cadang (%)',
-                        suffix: 'parts',
-                      },
-                      {
-                        field: 'servicePercent',
-                        label: 'Diskon Jasa (%)',
-                        suffix: 'service',
-                      },
-                    ].map(({ field, label, suffix }) => {
+                    {(() => {
                       const maxPercent = type.maxDiscountPercent ?? 100;
-                      const rawVal = rates[type.id]?.[field] ?? '0';
-                      // Nilai slider di-clamp ke rentang valid agar slider tetap stabil meski user mengetik angka di luar batas.
+                      const rawVal = rates[type.id]?.partsPercent ?? '0';
                       const sliderVal = Math.min(maxPercent, Math.max(0, Number(rawVal) || 0));
                       return (
-                        <div key={field}>
+                        <div>
                           <div className="flex items-center justify-between gap-2">
                             <label
-                              htmlFor={`discount-${type.id}-${suffix}`}
+                              htmlFor={`discount-${type.id}-multiplier`}
                               className="block text-xs font-semibold text-light-on-surface"
                             >
-                              {label}
+                              Pengali Batas Diskon (%)
                             </label>
                             <span className="text-[11px] font-medium text-light-on-surface-variant tabular-nums">
                               0%-{maxPercent}%
@@ -241,24 +220,24 @@ export function MasterDiscountTab() {
                               min="0"
                               max={maxPercent}
                               step="1"
-                              aria-label={`Geser ${label} ${type.label}`}
+                              aria-label={`Geser Pengali Batas Diskon (%) ${type.label}`}
                               value={sliderVal}
-                              onChange={(e) => handleRateChange(type.id, field, e.target.value)}
+                              onChange={(e) => handleMultiplierChange(type.id, e.target.value)}
                               className="h-2 min-w-20 flex-1 cursor-pointer accent-light-primary"
                             />
                             <input
-                              id={`discount-${type.id}-${suffix}`}
+                              id={`discount-${type.id}-multiplier`}
                               type="number"
                               min="0"
                               max={maxPercent}
                               value={rawVal}
-                              onChange={(e) => handleRateChange(type.id, field, e.target.value)}
+                              onChange={(e) => handleMultiplierChange(type.id, e.target.value)}
                               className="min-h-10 w-16 shrink-0 rounded-lg border border-light-outline-variant bg-light-surface px-2 py-1.5 text-center text-sm tabular-nums focus:border-light-primary focus:outline-none"
                             />
                           </div>
                         </div>
                       );
-                    })}
+                    })()}
                   </div>
                 )}
               </section>

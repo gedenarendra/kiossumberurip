@@ -44,6 +44,7 @@ export function addItemToCart(cart, item, branchId, branchName) {
       name: item.name,
       category: item.category,
       unitPrice: item.price,
+      maxDiscountPct: Number(item.maxDiscountPct ?? item.discount_percentage ?? 0),
       qty: 1,
     },
   ];
@@ -90,6 +91,40 @@ export function calculateCartTotals(cartItems, customerType, discountRule = DEFA
   let subtotal = 0;
   let partsSubtotal = 0;
   let serviceSubtotal = 0;
+
+  // Mode data-driven (selaras backend): pakai product.discount_percentage × pengali discount_rules.
+  if (discountRule?.multiplierByType) {
+    let partsDiscount = 0;
+    let serviceDiscount = 0;
+    const factor =
+      discountRule.isActive === false
+        ? 0
+        : Number(discountRule.multiplierByType[customerType] ?? 0);
+    const maxCap = customerType === 'rekanan' ? 15 : 100;
+
+    for (const entry of cartItems) {
+      const lineSubtotal = entry.subtotal ?? entry.unitPrice * entry.qty;
+      subtotal += lineSubtotal;
+      const itemPct = Math.min(Math.max(0, Number(entry.maxDiscountPct ?? 0)) * factor, maxCap);
+      const lineDiscount = Math.round(lineSubtotal * (itemPct / 100));
+      if (entry.category === 'Jasa') {
+        serviceSubtotal += lineSubtotal;
+        serviceDiscount += lineDiscount;
+      } else {
+        partsSubtotal += lineSubtotal;
+        partsDiscount += lineDiscount;
+      }
+    }
+
+    const discount = partsDiscount + serviceDiscount;
+    return {
+      subtotal,
+      discount,
+      partsDiscount,
+      serviceDiscount,
+      total: Math.max(0, subtotal - discount),
+    };
+  }
 
   for (const entry of cartItems) {
     const lineSubtotal = entry.subtotal ?? entry.unitPrice * entry.qty;

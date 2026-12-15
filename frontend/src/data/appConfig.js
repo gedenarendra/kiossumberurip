@@ -46,14 +46,14 @@ export const CUSTOMER_TYPES = [
     id: 'rekanan',
     label: 'Mitra Rekanan',
     defaultName: 'Mitra Bengkel Rekanan',
-    maxDiscountPercent: 25,
+    maxDiscountPercent: 100,
   },
   { id: 'keluarga', label: 'Keluarga', defaultName: 'Keluarga', maxDiscountPercent: 100 },
   {
     id: 'pemerintahan',
     label: 'Pemerintahan',
     defaultName: 'Instansi Pemerintahan',
-    maxDiscountPercent: 25,
+    maxDiscountPercent: 100,
   },
 ];
 

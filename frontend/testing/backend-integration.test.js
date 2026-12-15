@@ -21,6 +21,7 @@ import {
   toBackendCustomerType,
   toBackendPaymentMethod,
 } from '@/services/api/backendMappers';
+import { calculateCartTotals } from '@/services/transaction/cartService';
 import { mapBackendDashboardSummary } from '@/services/transaction/dashboardService';
 
 describe('Backend API Contract Integration & Mappers', () => {
@@ -325,5 +326,29 @@ describe('Backend API Contract Integration & Mappers', () => {
       await updateBranchApi('BR04', { isActive: false });
       expect(patchSpy).toHaveBeenCalledWith('/branches/BR04', { isActive: false });
     });
+  });
+
+  it('aligns frontend cart discount calculation with DS product.discount_percentage × multiplierByType', () => {
+    const rule = mapBackendDiscountRules({
+      by_customer_type: [
+        { customer_type: 'umum', default_pct_of_limit: 0, rule_status: 'active' },
+        { customer_type: 'rekanan', default_pct_of_limit: 100, rule_status: 'active' },
+        { customer_type: 'keluarga', default_pct_of_limit: 100, rule_status: 'active' },
+        { customer_type: 'pemerintah', default_pct_of_limit: 75, rule_status: 'active' },
+      ],
+    });
+
+    const cart = [
+      { itemId: 'OLI-1', category: 'Suku Cadang', unitPrice: 100000, maxDiscountPct: 12, qty: 1 },
+      { itemId: 'KMP-1', category: 'Suku Cadang', unitPrice: 100000, maxDiscountPct: 20, qty: 1 },
+    ];
+
+    expect(calculateCartTotals(cart, 'umum', rule).discount).toBe(0);
+    // rekanan: Oli 12% + Kampas capped 15% = 27.000
+    expect(calculateCartTotals(cart, 'rekanan', rule).discount).toBe(27000);
+    // keluarga: Oli 12% + Kampas 20% = 32.000
+    expect(calculateCartTotals(cart, 'keluarga', rule).discount).toBe(32000);
+    // pemerintah: 75% * 12% (9%) + 75% * 20% (15%) = 24.000
+    expect(calculateCartTotals(cart, 'pemerintahan', rule).discount).toBe(24000);
   });
 });

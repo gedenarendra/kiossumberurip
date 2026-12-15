@@ -96,19 +96,27 @@ export function mapBackendDiscountRules(data) {
   }
 
   const ratesByType = { ...DEFAULT_DISCOUNT_RULE.ratesByType };
+  const multiplierByType = { umum: 0, rekanan: 1, keluarga: 1, pemerintahan: 0.75 };
   for (const entry of data.by_customer_type) {
     const typeKey = fromBackendCustomerType(entry.customer_type);
+    const rawPct = Math.min(100, Math.max(0, Number(entry.default_pct_of_limit ?? 0)));
+    multiplierByType[typeKey] = entry.rule_status === 'inactive' ? 0 : rawPct / 100;
     if (typeKey === 'umum') continue;
-    const pct = Math.round(Number(entry.default_pct_of_limit ?? 0));
+    const pct = Math.round(rawPct);
     ratesByType[typeKey] = {
-      partsPercent: Math.min(25, Math.max(0, pct)),
-      servicePercent: Math.min(25, Math.max(0, pct)),
+      partsPercent: pct,
+      servicePercent: pct,
     };
   }
 
+  const isActive =
+    data.by_customer_type.length === 0 ||
+    data.by_customer_type.some((entry) => entry.rule_status !== 'inactive');
+
   return {
-    isActive: true,
+    isActive,
     ratesByType,
+    multiplierByType,
     backendMeta: data,
   };
 }

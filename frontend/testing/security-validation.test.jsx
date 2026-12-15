@@ -79,9 +79,9 @@ describe('Security Audit (XSS, SQL Injection, Storage Tampering) & Data Type Val
     expect(() =>
       normalizeDiscountRule({
         isActive: true,
-        ratesByType: { rekanan: { partsPercent: 30, servicePercent: 0 } },
+        ratesByType: { rekanan: { partsPercent: 120, servicePercent: 0 } },
       })
-    ).toThrow(/antara 0% hingga 25%/i);
+    ).toThrow(/antara 0% hingga 100%/i);
 
     expect(() => setBranchStock(TEST_ITEMS, 'OLI-MPX2-08', 1, 2.5)).toThrow(/angka bulat/i);
     expect(() => setBranchStock(TEST_ITEMS, 'OLI-MPX2-08', 1, -3)).toThrow(/angka bulat/i);

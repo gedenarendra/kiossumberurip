@@ -386,7 +386,7 @@ export async function createConversationApi(title) {
 export async function listConversationsApi({ page = 1, limit = 10 } = {}) {
   const res = await apiClient.get('/conversations', { params: { page, limit } });
   return {
-    conversations: res.data?.data || [],
+    conversations: Array.isArray(res.data?.data) ? res.data.data : [],
     pagination: res.data?.meta?.pagination || { page, limit, total: 0 },
   };
 }

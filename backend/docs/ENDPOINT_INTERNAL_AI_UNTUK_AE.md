@@ -170,9 +170,9 @@ Mengambil seluruh aturan diskon per tipe pelanggan (`discount_rules`) dan batas 
       {
         "customer_type": "rekanan",
         "mode": "otomatis",
-        "default_pct_of_limit": 10,
-        "max_pct_of_limit": 15,
-        "note": "...",
+        "default_pct_of_limit": 100,
+        "max_pct_of_limit": 100,
+        "note": "Pengali 100% dari batas diskon produk",
         "rule_status": "active"
       }
     ],
@@ -220,7 +220,9 @@ Setiap kali user mengirim pesan di chat, backend FS meneruskan permintaan ke AE 
   - `customer_type`: `umum | rekanan | keluarga | pemerintah`.
   - `history`: maksimal **8 pesan terbaru** berstatus `completed` dari percakapan yang sama (`[{ role: "user" | "assistant", content: string }]`, diurutkan kronologis dari terlama ke terbaru). _(Schema `ChatRequest` di AE harus mengizinkan field `history` ini.)_
 
-- **Mapping Respons AE ke DB FS:**
+- **Validasi & Mapping Respons AE ke DB FS:**
+  - `data_mode` wajib bernilai `"backend"` (jika `"mock"`, FS menolak dengan `502 AI_NON_FACTUAL_MODE`).
+  - `status` (string) dan `success` (boolean) wajib ada; jika `status === "unavailable"`, FS mengembalikan `503 AI_DATA_UNAVAILABLE`.
   - `answer` _(wajib string non-kosong)_ → disimpan sebagai `content` pesan `assistant`.
   - `intent`: `tanya_harga` → `harga`, `cek_stok` → `stok`, `tanya_diskon` → `diskon`, `lainnya` → `out_konten`.
 
