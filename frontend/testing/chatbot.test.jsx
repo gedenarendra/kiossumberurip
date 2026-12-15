@@ -32,7 +32,74 @@ describe('Feature: Asisten Chatbot (UI & RBAC)', () => {
 
     await user.click(await screen.findByRole('button', { name: /buka asisten stok dan kasir/i }));
     const panel = screen.getByRole('region', { name: /asisten kios sumber urip/i });
-    expect(within(panel).getByRole('button', { name: /cek stok kritis/i })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: /^stok$/i })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: /^harga$/i })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: /^diskon$/i })).toBeInTheDocument();
+  });
+
+  it('fills input from quick prompt or product suggestions without auto-sending until Enter/Kirim', async () => {
+    mockBackendApi({ role: 'cashier' });
+    const postSpy = vi.spyOn(apiClient, 'post');
+    const user = userEvent.setup();
+    seedSession('cashier');
+    renderApp(['/pos']);
+
+    await user.click(await screen.findByRole('button', { name: /buka asisten stok dan kasir/i }));
+    const panel = screen.getByRole('region', { name: /asisten kios sumber urip/i });
+    const input = within(panel).getByLabelText(/tulis pertanyaan untuk asisten/i);
+
+    // 1. Klik pilihan awal hanya mengisi input, tidak langsung mengirim
+    await user.click(within(panel).getByRole('button', { name: /^harga$/i }));
+    expect(input).toHaveValue('harga');
+    expect(postSpy).not.toHaveBeenCalled();
+
+    // 2. Klik diskon -> tampilkan tipe pelanggan dulu, lalu produk
+    await user.clear(input);
+    await user.click(within(panel).getByRole('button', { name: /^diskon$/i }));
+    expect(input).toHaveValue('diskon');
+    expect(within(panel).getByRole('button', { name: /^rekanan$/i })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: /^keluarga$/i })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: /^pemerintah$/i })).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: /^rekanan$/i }));
+    expect(input).toHaveValue('diskon rekanan');
+
+    const productChip = within(panel)
+      .getAllByRole('button')
+      .find((b) => /oli|busi|aki|kampas|ban|jasa/i.test(b.textContent || ''));
+    expect(productChip).toBeTruthy();
+    await user.click(productChip);
+    expect(input.value).toMatch(/^diskon rekanan /i);
+
+    // 3. Ketik "stok" -> pilihan awal berganti menjadi rekomendasi produk
+    await user.clear(input);
+    await user.type(input, 'stok');
+    expect(
+      within(panel).queryByRole('button', { name: /aturan diskon rekanan/i })
+    ).not.toBeInTheDocument();
+
+    const suggestionBar = within(panel).getByLabelText(/saran pertanyaan/i);
+    const initialProductButtons = within(suggestionBar).getAllByRole('button');
+    expect(initialProductButtons.length).toBeGreaterThan(0);
+    expect(initialProductButtons.length).toBeLessThanOrEqual(5);
+
+    // 3. Lanjut ketik " oli" -> pilihan menyempit ke produk yang berawalan "oli"
+    await user.type(input, ' oli');
+    const oliButtons = within(suggestionBar).getAllByRole('button');
+    expect(oliButtons.length).toBeGreaterThan(0);
+    for (const btn of oliButtons) {
+      expect(btn.textContent.toLowerCase()).toMatch(/(^|\s)oli/);
+    }
+
+    // 4. Klik salah satu saran produk -> melengkapi input tanpa mengirim
+    const chosenProduct = oliButtons[0].textContent;
+    await user.click(oliButtons[0]);
+    expect(input).toHaveValue(`stok ${chosenProduct}`);
+    expect(postSpy).not.toHaveBeenCalled();
+
+    // 5. Tekan Enter -> baru terkirim
+    await user.keyboard('{Enter}');
+    expect(postSpy).toHaveBeenCalledWith('/conversations', {});
   });
 
   it('shows scroll-to-bottom indicator when scrolled up and hides it when clicked', async () => {

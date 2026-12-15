@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/context/auth/useAuth';
 import { useStore } from '@/context/store/useStore';
-import { mapConversationMessageToUi } from '@/services/chatbot/chatbotService';
+import {
+  applyChatbotSuggestion,
+  extractCustomerTypeFromMessage,
+  getChatbotSuggestions,
+  mapConversationMessageToUi,
+} from '@/services/chatbot/chatbotService';
 import { toBackendCustomerType } from '@/services/api/backendMappers';
 import {
   createConversationApi,
@@ -15,14 +20,27 @@ import { makeUuid } from '@/lib/utils';
 
 export function useChatbot({ isOpen, onForceScroll }) {
   const { user, activeBranch } = useAuth();
-  const { posCheckout } = useStore();
-
-  const visiblePrompts = useMemo(
-    () => CHATBOT_QUICK_PROMPTS.filter((p) => p.roles.includes(user?.role)),
-    [user?.role]
-  );
+  const { posCheckout, items } = useStore();
 
   const [input, setInput] = useState('');
+
+  const suggestions = useMemo(
+    () =>
+      getChatbotSuggestions({
+        input,
+        role: user?.role,
+        items,
+        quickPrompts: CHATBOT_QUICK_PROMPTS,
+      }),
+    [input, user?.role, items]
+  );
+
+  const handleSelectSuggestion = useCallback((suggestion) => {
+    const nextValue = applyChatbotSuggestion(suggestion);
+    if (nextValue) {
+      setInput(nextValue);
+    }
+  }, []);
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [apiMessages, setApiMessages] = useState([]);
@@ -167,7 +185,9 @@ export function useChatbot({ isOpen, onForceScroll }) {
         }
 
         const idempotencyKey = makeUuid();
-        const customerType = toBackendCustomerType(posCheckout?.customerType || 'umum');
+        const customerType =
+          extractCustomerTypeFromMessage(clean) ||
+          toBackendCustomerType(posCheckout?.customerType || 'umum');
 
         const result = await sendConversationMessageApi(convId, {
           message: clean,
@@ -212,7 +232,7 @@ export function useChatbot({ isOpen, onForceScroll }) {
 
   return {
     activeBranch,
-    visiblePrompts,
+    suggestions,
     messages,
     input,
     setInput,
@@ -223,6 +243,7 @@ export function useChatbot({ isOpen, onForceScroll }) {
     isLoadingHistory,
     isSending,
     sendQuery,
+    handleSelectSuggestion,
     handleSelectConversation,
     handleNewConversation,
     handleDeleteConversation,

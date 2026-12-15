@@ -1,8 +1,12 @@
-'use strict';
+"use strict";
 
-const pool = require('../db/pool');
-const { isServiceCategoryName } = require('../utils/categoryCompat');
-const { calculateDiscounts, normalizeCustomerType } = require('./discountCalculateService');
+const pool = require("../db/pool");
+const { isServiceCategoryName } = require("../utils/categoryCompat");
+const {
+  calculateDiscounts,
+  normalizeCustomerType,
+} = require("./discountCalculateService");
+const { getDiscountRules } = require("./discountRuleService");
 
 function createAppError(status, code, message) {
   const err = new Error(message);
@@ -20,12 +24,16 @@ async function getProductPrice(productId) {
      FROM products
      WHERE product_id = $1
      LIMIT 1`,
-    [productId]
+    [productId],
   );
 
   const row = rows[0];
   if (!row) {
-    throw createAppError(404, 'PRODUCT_NOT_FOUND', `Produk ${productId} tidak ditemukan`);
+    throw createAppError(
+      404,
+      "PRODUCT_NOT_FOUND",
+      `Produk ${productId} tidak ditemukan`,
+    );
   }
 
   return {
@@ -33,7 +41,7 @@ async function getProductPrice(productId) {
     product_name: row.product_name,
     category_name: row.category_name,
     selling_price: Number(row.selling_price),
-    currency: 'IDR',
+    currency: "IDR",
     is_active: Boolean(row.is_active),
   };
 }
@@ -47,11 +55,15 @@ async function getProductStock({ productId, branchId }) {
      FROM products
      WHERE product_id = $1
      LIMIT 1`,
-    [productId]
+    [productId],
   );
   const product = prodRes.rows[0];
   if (!product || !product.is_active) {
-    throw createAppError(404, 'PRODUCT_NOT_FOUND', `Produk ${productId} tidak ditemukan`);
+    throw createAppError(
+      404,
+      "PRODUCT_NOT_FOUND",
+      `Produk ${productId} tidak ditemukan`,
+    );
   }
 
   const branchRes = await pool.query(
@@ -59,11 +71,15 @@ async function getProductStock({ productId, branchId }) {
      FROM branches
      WHERE branch_id = $1
      LIMIT 1`,
-    [branchId]
+    [branchId],
   );
   const branch = branchRes.rows[0];
   if (!branch || !branch.is_active) {
-    throw createAppError(404, 'BRANCH_NOT_FOUND', `Cabang ${branchId} tidak ditemukan`);
+    throw createAppError(
+      404,
+      "BRANCH_NOT_FOUND",
+      `Cabang ${branchId} tidak ditemukan`,
+    );
   }
 
   const isService = isServiceCategoryName(product.category_name);
@@ -85,14 +101,14 @@ async function getProductStock({ productId, branchId }) {
      FROM inventory
      WHERE branch_id = $1 AND product_id = $2
      LIMIT 1`,
-    [branchId, productId]
+    [branchId, productId],
   );
   const inv = invRes.rows[0];
   if (!inv) {
     throw createAppError(
       404,
-      'INVENTORY_NOT_FOUND',
-      `Stok produk ${productId} di cabang ${branchId} tidak ditemukan`
+      "INVENTORY_NOT_FOUND",
+      `Stok produk ${productId} di cabang ${branchId} tidak ditemukan`,
     );
   }
 
@@ -111,8 +127,8 @@ async function getProductStock({ productId, branchId }) {
 /**
  * Kalkulasi aturan & estimasi harga setelah diskon menggunakan discountCalculateService.
  */
-async function getProductDiscount({ productId, customerType = 'umum' }) {
-  const normalizedType = normalizeCustomerType(customerType) || 'umum';
+async function getProductDiscount({ productId, customerType = "umum" }) {
+  const normalizedType = normalizeCustomerType(customerType) || "umum";
 
   try {
     const calc = await calculateDiscounts({
@@ -133,25 +149,29 @@ async function getProductDiscount({ productId, customerType = 'umum' }) {
       selling_price: Number(line.unitPrice),
       estimated_price_after_default_discount: Number(line.lineNet),
       estimated_price_after_max_discount: estMax,
-      currency: 'IDR',
+      currency: "IDR",
     };
   } catch (err) {
-    if (err.code === 'DISCOUNT_RULE_INACTIVE') {
+    if (err.code === "DISCOUNT_RULE_INACTIVE") {
       const priceInfo = await getProductPrice(productId);
       if (!priceInfo.is_active) {
-        throw createAppError(404, 'PRODUCT_NOT_FOUND', `Produk ${productId} tidak ditemukan`);
+        throw createAppError(
+          404,
+          "PRODUCT_NOT_FOUND",
+          `Produk ${productId} tidak ditemukan`,
+        );
       }
       return {
         product_id: priceInfo.product_id,
         product_name: priceInfo.product_name,
         customer_type: normalizedType,
-        mode: 'inactive',
+        mode: "inactive",
         default_discount_pct: 0,
         maximum_discount_pct: 0,
         selling_price: priceInfo.selling_price,
         estimated_price_after_default_discount: priceInfo.selling_price,
         estimated_price_after_max_discount: priceInfo.selling_price,
-        currency: 'IDR',
+        currency: "IDR",
       };
     }
     throw err;
@@ -163,11 +183,11 @@ async function getProductDiscount({ productId, customerType = 'umum' }) {
  */
 async function getCatalogUpdates({ updatedSince = null } = {}) {
   const params = [];
-  let whereSql = '';
+  let whereSql = "";
 
   if (updatedSince) {
     params.push(updatedSince);
-    whereSql = 'WHERE updated_at >= $1';
+    whereSql = "WHERE updated_at >= $1";
   }
 
   const { rows } = await pool.query(
@@ -183,7 +203,7 @@ async function getCatalogUpdates({ updatedSince = null } = {}) {
      FROM products
      ${whereSql}
      ORDER BY product_id`,
-    params
+    params,
   );
 
   let lastUpdated = null;
@@ -205,7 +225,9 @@ async function getCatalogUpdates({ updatedSince = null } = {}) {
   return {
     products,
     total: products.length,
-    last_updated: lastUpdated ? new Date(lastUpdated).toISOString() : new Date().toISOString(),
+    last_updated: lastUpdated
+      ? new Date(lastUpdated).toISOString()
+      : new Date().toISOString(),
   };
 }
 
@@ -217,7 +239,7 @@ async function listProductNames() {
     `SELECT product_id, product_name
      FROM products
      WHERE is_active = TRUE
-     ORDER BY product_id`
+     ORDER BY product_id`,
   );
 
   const products = rows.map((row) => ({
@@ -231,10 +253,22 @@ async function listProductNames() {
   };
 }
 
+/**
+ * Daftar aturan diskon per tipe pelanggan dan batas diskon per kategori untuk AE.
+ */
+async function getDiscountRulesList() {
+  const { by_customer_type, limit_by_category } = await getDiscountRules();
+  return {
+    by_customer_type,
+    limit_by_category,
+  };
+}
+
 module.exports = {
   getProductPrice,
   getProductStock,
   getProductDiscount,
   getCatalogUpdates,
   listProductNames,
+  getDiscountRulesList,
 };

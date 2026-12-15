@@ -80,9 +80,9 @@ export const RESTOCK_STATUS_STYLES = {
 };
 
 export const CHATBOT_QUICK_PROMPTS = [
-  { label: 'Cek stok kritis', roles: ['cashier', 'admin'] },
-  { label: 'Harga oli', roles: ['cashier', 'admin'] },
-  { label: 'Aturan diskon rekanan', roles: ['cashier', 'admin'] },
+  { label: 'stok', roles: ['cashier', 'admin'] },
+  { label: 'harga', roles: ['cashier', 'admin'] },
+  { label: 'diskon', roles: ['cashier', 'admin'] },
 ];
 
 export const HTTP_STATUS_MESSAGES = {

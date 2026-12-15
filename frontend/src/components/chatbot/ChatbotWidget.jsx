@@ -17,6 +17,7 @@ export function ChatbotWidget() {
   const [hasUnread, setHasUnread] = useState(false);
 
   const messagesContainerRef = useRef(null);
+  const inputRef = useRef(null);
   const shouldForceScrollRef = useRef(false);
   const isScrolledUpRef = useRef(false);
 
@@ -26,7 +27,7 @@ export function ChatbotWidget() {
 
   const {
     activeBranch,
-    visiblePrompts,
+    suggestions,
     messages,
     input,
     setInput,
@@ -37,6 +38,7 @@ export function ChatbotWidget() {
     isLoadingHistory,
     isSending,
     sendQuery,
+    handleSelectSuggestion,
     handleSelectConversation,
     handleNewConversation,
     handleDeleteConversation,
@@ -255,25 +257,34 @@ export function ChatbotWidget() {
             </div>
           )}
 
-          <div className="flex flex-wrap gap-1.5 border-t border-light-outline-variant bg-light-surface px-3 py-2">
-            {visiblePrompts.map((prompt) => (
-              <button
-                key={prompt.label}
-                type="button"
-                disabled={isSending}
-                onClick={() => sendQuery(prompt.label)}
-                className="rounded-full bg-light-surface-container px-2.5 py-1 text-[11px] font-semibold text-light-on-surface hover:bg-light-surface-container-high disabled:opacity-40"
-              >
-                {prompt.label}
-              </button>
-            ))}
-          </div>
+          {suggestions.length > 0 && (
+            <div
+              aria-label="Saran pertanyaan"
+              className="flex flex-wrap gap-1.5 border-t border-light-outline-variant bg-light-surface px-3 py-2"
+            >
+              {suggestions.map((suggestion) => (
+                <button
+                  key={suggestion.id}
+                  type="button"
+                  disabled={isSending}
+                  onClick={() => {
+                    handleSelectSuggestion(suggestion);
+                    inputRef.current?.focus();
+                  }}
+                  className="rounded-full bg-light-surface-container px-2.5 py-1 text-[11px] font-semibold text-light-on-surface hover:bg-light-surface-container-high disabled:opacity-40"
+                >
+                  {suggestion.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <form
             onSubmit={handleSubmit}
             className="flex items-center gap-2 border-t border-light-outline-variant bg-light-surface p-3"
           >
             <input
+              ref={inputRef}
               type="text"
               aria-label="Tulis pertanyaan untuk asisten"
               value={input}

@@ -158,6 +158,37 @@ Mengambil daftar ringkas seluruh produk & jasa aktif (hanya `product_id` dan `pr
 
 ---
 
+### 2.6 `GET /api/v1/internal/ai/discount-rules`
+
+Mengambil seluruh aturan diskon per tipe pelanggan (`discount_rules`) dan batas diskon standar per kategori tanpa perlu mengirim `product_id`.
+
+- **Query Parameters:** Tidak ada.
+- **Response `200 OK`:**
+  ```json
+  {
+    "by_customer_type": [
+      {
+        "customer_type": "rekanan",
+        "mode": "otomatis",
+        "default_pct_of_limit": 10,
+        "max_pct_of_limit": 15,
+        "note": "...",
+        "rule_status": "active"
+      }
+    ],
+    "limit_by_category": [
+      {
+        "category": "Oli",
+        "batas_standar_min_pct": 0,
+        "batas_standar_maks_pct": 15,
+        "sumber_aturan": "admin_panel"
+      }
+    ]
+  }
+  ```
+
+---
+
 ## 3. Kontrak Request FS → AE (`POST {AI_SERVICE_URL}/chat`)
 
 Setiap kali user mengirim pesan di chat, backend FS meneruskan permintaan ke AE melalui `aiClientService.requestAiReply`:

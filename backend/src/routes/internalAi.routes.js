@@ -1,45 +1,47 @@
-'use strict';
+"use strict";
 
-const { Router } = require('express');
+const { Router } = require("express");
 
-const { requireInternalApiKey } = require('../middleware/internalAuth');
-const validate = require('../middleware/validate');
+const { requireInternalApiKey } = require("../middleware/internalAuth");
+const validate = require("../middleware/validate");
 const {
   internalPriceQuery,
   internalStockQuery,
   internalDiscountQuery,
   internalCatalogQuery,
-} = require('../validators/internalAiValidator');
-const internalAiController = require('../controllers/internalAiController');
+} = require("../validators/internalAiValidator");
+const internalAiController = require("../controllers/internalAiController");
 
 const router = Router();
 
 router.use(requireInternalApiKey);
 
 router.get(
-  '/price',
+  "/price",
   validate({ query: internalPriceQuery }),
-  internalAiController.getPrice
+  internalAiController.getPrice,
 );
 
 router.get(
-  '/stock',
+  "/stock",
   validate({ query: internalStockQuery }),
-  internalAiController.getStock
+  internalAiController.getStock,
 );
 
 router.get(
-  '/discount',
+  "/discount",
   validate({ query: internalDiscountQuery }),
-  internalAiController.getDiscount
+  internalAiController.getDiscount,
 );
 
 router.get(
-  '/catalog',
+  "/catalog",
   validate({ query: internalCatalogQuery }),
-  internalAiController.getCatalog
+  internalAiController.getCatalog,
 );
 
-router.get('/products', internalAiController.getProducts);
+router.get("/products", internalAiController.getProducts);
+
+router.get("/discount-rules", internalAiController.getDiscountRules);
 
 module.exports = router;
