@@ -27,8 +27,16 @@ async function getDiscountRules() {
   ]);
 
   return {
-    by_customer_type: rules.rows,
-    limit_by_category: limits.rows,
+    by_customer_type: rules.rows.map((row) => ({
+      ...row,
+      default_pct_of_limit: Number(row.default_pct_of_limit ?? 0),
+      max_pct_of_limit: Number(row.max_pct_of_limit ?? 0),
+    })),
+    limit_by_category: limits.rows.map((row) => ({
+      ...row,
+      batas_standar_min_pct: Number(row.batas_standar_min_pct ?? 0),
+      batas_standar_maks_pct: Number(row.batas_standar_maks_pct ?? 0),
+    })),
     data_source: 'synthetic',
   };
 }
