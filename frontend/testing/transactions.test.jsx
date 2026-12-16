@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/context/toast/ToastContext';
 import { AuthProvider } from '@/context/auth/AuthContext';
@@ -152,9 +152,14 @@ describe('Feature: Import Penjualan Excel (ImportSalesModal)', () => {
   });
 
   it('rejects non-.xlsx and > 5 MB files client-side without calling preview API', async () => {
-    const { postSpy } = mockBackendApi({ role: 'admin' });
+    const { getSpy, postSpy } = mockBackendApi({ role: 'admin' });
     seedSession('admin');
     renderImportModal();
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith('/catalog/bootstrap', expect.anything());
+    });
+    await act(async () => {});
 
     const fileInput = await screen.findByLabelText(/klik untuk memilih file \.xlsx/i);
 
