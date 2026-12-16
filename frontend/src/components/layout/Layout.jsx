@@ -123,13 +123,13 @@ export function Layout({ children }) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Dark Bar */}
         <header className="no-print sticky top-0 z-30 bg-shell text-on-shell border-b border-shell-surface px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle menu navigasi"
               aria-expanded={mobileMenuOpen}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-shell-surface text-on-shell lg:hidden"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg bg-shell-surface text-on-shell lg:hidden"
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -140,18 +140,25 @@ export function Layout({ children }) {
 
             <Link
               to={isAdmin ? '/admin/dashboard' : '/pos'}
-              className="flex items-center gap-2.5 lg:hidden"
+              className="flex min-w-0 items-center gap-2 sm:gap-2.5 lg:hidden"
             >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-on-accent">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent">
                 <Wrench className="h-4 w-4" aria-hidden="true" />
               </div>
-              <span className="font-headline text-sm font-bold text-on-shell">Sumber Urip</span>
+              <span
+                className={cn(
+                  'truncate font-headline text-sm font-bold text-on-shell',
+                  isAdmin ? 'hidden sm:inline' : 'inline'
+                )}
+              >
+                Sumber Urip
+              </span>
             </Link>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             {isAdmin && (
-              <div className="flex min-h-9.5 items-center gap-2 rounded-lg border border-accent/40 bg-shell-surface px-3 py-1">
+              <div className="flex min-h-9.5 min-w-0 items-center gap-1.5 rounded-lg border border-accent/40 bg-shell-surface px-2.5 py-1 sm:gap-2 sm:px-3">
                 <Store className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
                 <select
                   ref={branchSelectRef}
@@ -159,7 +166,7 @@ export function Layout({ children }) {
                   value={activeBranch?.id || 1}
                   disabled={switchingBranch}
                   onChange={handleBranchChange}
-                  className="max-w-36 bg-transparent text-xs font-semibold text-on-shell focus:outline-none sm:max-w-52"
+                  className="max-w-32 bg-transparent text-xs font-semibold text-on-shell focus:outline-none sm:max-w-52"
                 >
                   {activeBranches.map((b) => (
                     <option key={b.id} value={b.id} className="bg-shell text-on-shell">
@@ -212,7 +219,7 @@ export function Layout({ children }) {
         {mobileMenuOpen && (
           <nav
             aria-label="Navigasi seluler"
-            className="no-print border-b border-shell-surface bg-shell px-4 py-3 text-on-shell lg:hidden"
+            className="no-print fixed inset-x-0 top-17.25 z-30 max-h-[calc(100vh-69px)] overflow-y-auto border-b border-shell-surface bg-shell px-4 py-3 text-on-shell shadow-xl lg:hidden"
           >
             <SidebarNav
               navItems={navItems}
@@ -230,7 +237,7 @@ export function Layout({ children }) {
           </nav>
         )}
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-24 sm:px-6">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 pt-4 pb-24 sm:px-6 sm:pt-6">
           {syncError && (
             <div
               role="alert"
@@ -254,7 +261,7 @@ export function Layout({ children }) {
         </main>
       </div>
 
-      <GuideModal isOpen={guideOpen} onClose={() => setGuideOpen(false)} />
+      <GuideModal isOpen={guideOpen} onClose={() => setGuideOpen(false)} isAdmin={isAdmin} />
 
       <ChatbotWidget />
     </div>

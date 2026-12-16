@@ -112,3 +112,60 @@ export const CUSTOMER_TYPE_DESCRIPTIONS = {
   keluarga: 'Anggota keluarga pemilik dan kerabat dekat.',
   pemerintahan: 'Kendaraan dinas instansi dan lembaga pemerintah.',
 };
+
+export const GUIDE_ITEMS_BY_ROLE = {
+  cashier: [
+    {
+      title: 'Cabang Otomatis Terkunci:',
+      description:
+        'Akun kasir otomatis terhubung ke cabang tempat Anda bertugas sehingga stok selalu terpotong dari cabang yang benar.',
+    },
+    {
+      title: 'Catat Transaksi POS:',
+      description:
+        'Pilih suku cadang atau jasa servis, isi nama pelanggan, pilih metode bayar (Tunai, QRIS, atau Transfer) serta uang bayar, lalu simpan dan cetak nota.',
+    },
+    {
+      title: 'Riwayat Nota:',
+      description:
+        'Cari, periksa detail, dan cetak ulang nota transaksi cabang pada menu Riwayat Nota.',
+    },
+    {
+      title: 'Tanya Asisten:',
+      description:
+        'Gunakan tombol Tanya Asisten di pojok kanan bawah untuk mengecek stok cabang, harga produk, atau aturan diskon pelanggan.',
+    },
+  ],
+  admin: [
+    {
+      title: 'Pilih Cabang Aktif:',
+      description:
+        'Gunakan pemilih cabang di bar atas untuk berpindah konteks data antar cabang sebelum melihat laporan atau mencatat transaksi.',
+    },
+    {
+      title: 'Dasbor & Analitik Lanjutan:',
+      description:
+        'Pantau ringkasan omzet, tren penjualan per kategori/produk, stok kritis, serta prediksi permintaan di Dasbor Analitik dan Analitik Lanjutan.',
+    },
+    {
+      title: 'Inventaris 3 Cabang & Draf Restock:',
+      description:
+        'Awasi status risiko stok (kritis, waspada, aman), sesuaikan stok cabang, serta buat dan terima Draf Restock pemasok.',
+    },
+    {
+      title: 'Master Data:',
+      description:
+        'Kelola katalog suku cadang & jasa, data cabang, kategori produk, dan aturan diskon pelanggan.',
+    },
+    {
+      title: 'Kasir (POS) & Riwayat Nota:',
+      description:
+        'Catat transaksi POS, import penjualan massal dari Excel (.xlsx), cetak ulang nota, atau batalkan transaksi di Riwayat Nota.',
+    },
+    {
+      title: 'Tanya Asisten:',
+      description:
+        'Gunakan tombol Tanya Asisten di pojok kanan bawah untuk mengecek stok cabang aktif, harga produk, atau aturan diskon.',
+    },
+  ],
+};

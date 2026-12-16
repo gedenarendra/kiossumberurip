@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '@/context/store/useStore';
 import { useToast } from '@/context/toast/useToast';
+import { useIsMobile } from '@/hooks/ui/useIsMobile';
 import { CUSTOMER_TYPES, CUSTOMER_TYPE_DESCRIPTIONS } from '@/data/appConfig';
 import {
   buildCategoryLimitsState,
@@ -13,6 +14,7 @@ import { cn } from '@/lib/utils';
 export function MasterDiscountTab() {
   const { discountRule, updateDiscountRule, categories, updateCategory } = useStore();
   const toast = useToast();
+  const isMobile = useIsMobile();
 
   const [prevRule, setPrevRule] = useState(discountRule);
   const [prevCategories, setPrevCategories] = useState(categories);
@@ -267,54 +269,93 @@ export function MasterDiscountTab() {
             </p>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-outline-variant bg-light-surface-container-low text-xs font-semibold text-light-on-surface-variant">
-                <tr>
-                  <th className="px-4 py-2.5">Kategori</th>
-                  <th className="px-4 py-2.5 text-center">Diskon Maks (%)</th>
-                  <th className="px-4 py-2.5 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-light-outline-variant">
-                {categories.map((cat) => {
-                  const entry = categoryLimits[cat.id] || { maxPct: '15' };
-                  const isCatSaving = savingCategoryId === cat.id;
-                  return (
-                    <tr key={cat.id} className="hover:bg-light-surface-container-low">
-                      <td className="px-4 py-2.5 font-semibold text-light-on-surface">
-                        {cat.name}
-                      </td>
-                      <td className="px-4 py-2.5 text-center">
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="0.5"
-                          aria-label={`Diskon Maks ${cat.name}`}
-                          value={entry.maxPct}
-                          onChange={(e) =>
-                            handleCategoryLimitChange(cat.id, 'maxPct', e.target.value)
-                          }
-                          className="min-h-9 w-20 rounded-lg border border-light-outline-variant bg-light-surface px-2 py-1 text-center text-xs tabular-nums focus:border-light-primary focus:outline-none"
-                        />
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        <button
-                          type="button"
-                          disabled={isCatSaving}
-                          onClick={() => handleSaveCategoryLimit(cat)}
-                          className="min-h-9 rounded-lg bg-light-primary px-3 py-1.5 text-xs font-semibold text-light-on-primary hover:bg-light-primary-container disabled:opacity-50"
-                        >
-                          {isCatSaving ? 'Menyimpan...' : 'Simpan'}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {isMobile ? (
+            <div className="space-y-2.5">
+              {categories.map((cat) => {
+                const entry = categoryLimits[cat.id] || { maxPct: '15' };
+                const isCatSaving = savingCategoryId === cat.id;
+                return (
+                  <div
+                    key={cat.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-light-outline-variant bg-light-surface-container-low p-3"
+                  >
+                    <span className="text-sm font-semibold text-light-on-surface">{cat.name}</span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        aria-label={`Diskon Maks ${cat.name}`}
+                        value={entry.maxPct}
+                        onChange={(e) =>
+                          handleCategoryLimitChange(cat.id, 'maxPct', e.target.value)
+                        }
+                        className="min-h-9 w-20 rounded-lg border border-light-outline-variant bg-light-surface px-2 py-1 text-center text-xs tabular-nums focus:border-light-primary focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={isCatSaving}
+                        onClick={() => handleSaveCategoryLimit(cat)}
+                        className="min-h-9 rounded-lg bg-light-primary px-3 py-1.5 text-xs font-semibold text-light-on-primary hover:bg-light-primary-container disabled:opacity-50"
+                      >
+                        {isCatSaving ? 'Menyimpan...' : 'Simpan'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-light-outline-variant bg-light-surface-container-low text-xs font-semibold text-light-on-surface-variant">
+                  <tr>
+                    <th className="px-4 py-2.5">Kategori</th>
+                    <th className="px-4 py-2.5 text-center">Diskon Maks (%)</th>
+                    <th className="px-4 py-2.5 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-light-outline-variant">
+                  {categories.map((cat) => {
+                    const entry = categoryLimits[cat.id] || { maxPct: '15' };
+                    const isCatSaving = savingCategoryId === cat.id;
+                    return (
+                      <tr key={cat.id} className="hover:bg-light-surface-container-low">
+                        <td className="px-4 py-2.5 font-semibold text-light-on-surface">
+                          {cat.name}
+                        </td>
+                        <td className="px-4 py-2.5 text-center">
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.5"
+                            aria-label={`Diskon Maks ${cat.name}`}
+                            value={entry.maxPct}
+                            onChange={(e) =>
+                              handleCategoryLimitChange(cat.id, 'maxPct', e.target.value)
+                            }
+                            className="min-h-9 w-20 rounded-lg border border-light-outline-variant bg-light-surface px-2 py-1 text-center text-xs tabular-nums focus:border-light-primary focus:outline-none"
+                          />
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <button
+                            type="button"
+                            disabled={isCatSaving}
+                            onClick={() => handleSaveCategoryLimit(cat)}
+                            className="min-h-9 rounded-lg bg-light-primary px-3 py-1.5 text-xs font-semibold text-light-on-primary hover:bg-light-primary-container disabled:opacity-50"
+                          >
+                            {isCatSaving ? 'Menyimpan...' : 'Simpan'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       )}
     </div>

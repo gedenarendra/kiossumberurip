@@ -3,6 +3,7 @@ import { Pencil, Plus } from 'lucide-react';
 import { PaginationBar } from '@/components/common/PaginationBar';
 import { useStore } from '@/context/store/useStore';
 import { useToast } from '@/context/toast/useToast';
+import { useIsMobile } from '@/hooks/ui/useIsMobile';
 import { usePagination } from '@/hooks/ui/usePagination';
 import { getDefaultUnitForCategory, isServiceCategory } from '@/services/catalog/itemService';
 import { cn, formatRupiah } from '@/lib/utils';
@@ -12,6 +13,7 @@ const ITEMS_PER_PAGE = 7;
 export function MasterCatalogTab() {
   const { items, categories, addCatalogItem, updateCatalogItem } = useStore();
   const toast = useToast();
+  const isMobile = useIsMobile();
 
   const activeCategories = categories.filter((c) => c.isActive);
 
@@ -276,83 +278,155 @@ export function MasterCatalogTab() {
       </form>
 
       <div className="overflow-x-auto rounded-2xl border border-light-outline-variant bg-light-surface shadow-sm lg:col-span-8">
-        <table className="w-full min-w-145 text-left text-sm">
-          <thead className="border-b border-light-outline-variant bg-light-surface-container-low text-xs font-semibold text-light-on-surface-variant">
-            <tr>
-              <th className="px-4 py-3">SKU &amp; Nama</th>
-              <th className="px-4 py-3">Kategori</th>
-              <th className="px-4 py-3 text-right">Harga</th>
-              <th className="px-4 py-3 text-right">Aksi</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-light-outline-variant">
+        {isMobile ? (
+          <div className="divide-y divide-light-outline-variant">
             {paginatedItems.map((item) => (
-              <tr
+              <article
                 key={item.id}
                 className={cn(
-                  'hover:bg-light-surface-container-low',
+                  'space-y-2.5 p-4',
                   form.editingId === item.id && 'bg-blue-50/40'
                 )}
               >
-                <td className="px-4 py-3">
-                  <p className="font-mono text-[11px] text-light-outline">{item.sku}</p>
-                  <p className="font-semibold text-light-on-surface">{item.name}</p>
-                </td>
-                <td className="px-4 py-3 text-xs text-light-on-surface-variant">
-                  {item.category} ({item.unit})
-                </td>
-                <td className="px-4 py-3 text-right font-semibold tabular-nums text-light-on-surface">
-                  <p>{formatRupiah(item.price)}</p>
-                  {item.costPrice !== undefined && (
-                    <p className="text-[11px] font-normal text-light-on-surface-variant">
-                      Modal: {formatRupiah(item.costPrice)}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[11px] text-light-outline">{item.sku}</p>
+                    <p className="text-sm font-semibold text-light-on-surface">{item.name}</p>
+                    <p className="mt-0.5 text-xs text-light-on-surface-variant">
+                      {item.category} ({item.unit})
                     </p>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <div className="inline-flex items-center justify-end gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => startEdit(item)}
-                      aria-label={`Edit ${item.name}`}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-light-surface-container px-2.5 py-1 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
-                    >
-                      <Pencil className="h-3 w-3" aria-hidden="true" />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={togglingId === item.id}
-                      onClick={async () => {
-                        setTogglingId(item.id);
-                        try {
-                          await updateCatalogItem(item.id, {
-                            isActive: !item.isActive,
-                          });
-                          toast.info(
-                            `${item.name} ${!item.isActive ? 'diaktifkan' : 'dinonaktifkan'}.`
-                          );
-                        } catch (err) {
-                          toast.error(err?.message || 'Gagal memperbarui status item.');
-                        } finally {
-                          setTogglingId(null);
-                        }
-                      }}
-                      className={cn(
-                        'min-h-8 rounded-full px-2.5 py-1 text-xs font-semibold disabled:opacity-50',
-                        item.isActive
-                          ? 'bg-success-container text-on-success-container hover:bg-emerald-100'
-                          : 'bg-light-error-container text-light-on-error-container hover:bg-red-100'
-                      )}
-                    >
-                      {item.isActive ? 'Aktif' : 'Nonaktif'}
-                    </button>
                   </div>
-                </td>
-              </tr>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p className="text-sm font-bold text-light-on-surface">
+                      {formatRupiah(item.price)}
+                    </p>
+                    {item.costPrice !== undefined && (
+                      <p className="text-[11px] text-light-on-surface-variant">
+                        Modal: {formatRupiah(item.costPrice)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => startEdit(item)}
+                    aria-label={`Edit ${item.name}`}
+                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg bg-light-surface-container px-2.5 py-1 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
+                  >
+                    <Pencil className="h-3 w-3" aria-hidden="true" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={togglingId === item.id}
+                    onClick={async () => {
+                      setTogglingId(item.id);
+                      try {
+                        await updateCatalogItem(item.id, {
+                          isActive: !item.isActive,
+                        });
+                        toast.info(
+                          `${item.name} ${!item.isActive ? 'diaktifkan' : 'dinonaktifkan'}.`
+                        );
+                      } catch (err) {
+                        toast.error(err?.message || 'Gagal memperbarui status item.');
+                      } finally {
+                        setTogglingId(null);
+                      }
+                    }}
+                    className={cn(
+                      'min-h-9 flex-1 rounded-full px-2.5 py-1 text-xs font-semibold disabled:opacity-50',
+                      item.isActive
+                        ? 'bg-success-container text-on-success-container hover:bg-emerald-100'
+                        : 'bg-light-error-container text-light-on-error-container hover:bg-red-100'
+                    )}
+                  >
+                    {item.isActive ? 'Aktif' : 'Nonaktif'}
+                  </button>
+                </div>
+              </article>
             ))}
-          </tbody>
-        </table>
+          </div>
+        ) : (
+          <table className="w-full min-w-145 text-left text-sm">
+            <thead className="border-b border-light-outline-variant bg-light-surface-container-low text-xs font-semibold text-light-on-surface-variant">
+              <tr>
+                <th className="px-4 py-3">SKU &amp; Nama</th>
+                <th className="px-4 py-3">Kategori</th>
+                <th className="px-4 py-3 text-right">Harga</th>
+                <th className="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-light-outline-variant">
+              {paginatedItems.map((item) => (
+                <tr
+                  key={item.id}
+                  className={cn(
+                    'hover:bg-light-surface-container-low',
+                    form.editingId === item.id && 'bg-blue-50/40'
+                  )}
+                >
+                  <td className="px-4 py-3">
+                    <p className="font-mono text-[11px] text-light-outline">{item.sku}</p>
+                    <p className="font-semibold text-light-on-surface">{item.name}</p>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-light-on-surface-variant">
+                    {item.category} ({item.unit})
+                  </td>
+                  <td className="px-4 py-3 text-right font-semibold tabular-nums text-light-on-surface">
+                    <p>{formatRupiah(item.price)}</p>
+                    {item.costPrice !== undefined && (
+                      <p className="text-[11px] font-normal text-light-on-surface-variant">
+                        Modal: {formatRupiah(item.costPrice)}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(item)}
+                        aria-label={`Edit ${item.name}`}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-light-surface-container px-2.5 py-1 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
+                      >
+                        <Pencil className="h-3 w-3" aria-hidden="true" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={togglingId === item.id}
+                        onClick={async () => {
+                          setTogglingId(item.id);
+                          try {
+                            await updateCatalogItem(item.id, {
+                              isActive: !item.isActive,
+                            });
+                            toast.info(
+                              `${item.name} ${!item.isActive ? 'diaktifkan' : 'dinonaktifkan'}.`
+                            );
+                          } catch (err) {
+                            toast.error(err?.message || 'Gagal memperbarui status item.');
+                          } finally {
+                            setTogglingId(null);
+                          }
+                        }}
+                        className={cn(
+                          'min-h-8 rounded-full px-2.5 py-1 text-xs font-semibold disabled:opacity-50',
+                          item.isActive
+                            ? 'bg-success-container text-on-success-container hover:bg-emerald-100'
+                            : 'bg-light-error-container text-light-on-error-container hover:bg-red-100'
+                        )}
+                      >
+                        {item.isActive ? 'Aktif' : 'Nonaktif'}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         <PaginationBar
           totalItems={items.length}
           itemsPerPage={ITEMS_PER_PAGE}

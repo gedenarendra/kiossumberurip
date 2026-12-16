@@ -146,6 +146,33 @@ describe('Feature: Kasir (POS) & Panduan', () => {
     await user.click(prevCat);
     expect(within(tablist).getByRole('tab', { name: 'Semua' })).toBeInTheDocument();
   });
+
+  it('shows role-specific guide content for Cashier vs Admin', async () => {
+    mockBackendApi({ role: 'cashier', items: TEST_ITEMS });
+    const user = userEvent.setup();
+    seedSession('cashier');
+    const firstRender = renderApp(['/pos']);
+
+    await user.click(await screen.findByRole('button', { name: /panduan penggunaan/i }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/peran: kasir/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/cabang otomatis terkunci/i)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/master data:/i)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/inventaris 3 cabang/i)).not.toBeInTheDocument();
+
+    firstRender.unmount();
+
+    mockBackendApi({ role: 'admin', items: TEST_ITEMS });
+    seedSession('admin');
+    renderApp(['/pos']);
+
+    await user.click(await screen.findByRole('button', { name: /panduan penggunaan/i }));
+    dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/peran: admin \/ pemilik/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/dasbor & analitik lanjutan/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/inventaris 3 cabang & draf restock/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/master data:/i)).toBeInTheDocument();
+  });
 });
 
 describe('Feature: Idempotency & Loading Lock saat Pembuatan Nota', () => {

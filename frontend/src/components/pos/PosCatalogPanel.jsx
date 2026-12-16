@@ -176,15 +176,17 @@ export function PosCatalogPanel({
               );
             })}
           </ul>
-          <PaginationBar
-            totalItems={filteredItems.length}
-            itemsPerPage={itemsPerPage}
-            currentPage={currentPage}
-            onPageChange={onPageChange}
-            itemLabel="item katalog"
-            ariaLabel="Navigasi halaman katalog POS"
-            className="rounded-2xl border shadow-sm"
-          />
+          <div className="pb-4 lg:pb-0">
+            <PaginationBar
+              totalItems={filteredItems.length}
+              itemsPerPage={itemsPerPage}
+              currentPage={currentPage}
+              onPageChange={onPageChange}
+              itemLabel="item katalog"
+              ariaLabel="Navigasi halaman katalog POS"
+              className="rounded-2xl border shadow-sm"
+            />
+          </div>
         </>
       )}
     </section>

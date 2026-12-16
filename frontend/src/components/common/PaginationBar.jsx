@@ -68,7 +68,7 @@ export function PaginationBar({
     <div
       ref={containerRef}
       className={cn(
-        'flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2 border-t border-light-outline-variant bg-light-surface-container-low px-4 py-3',
+        'flex min-w-0 max-w-full flex-wrap items-center justify-center gap-2 border-t border-light-outline-variant bg-light-surface-container-low px-3 py-2.5 sm:justify-between sm:px-4 sm:py-3',
         className
       )}
     >

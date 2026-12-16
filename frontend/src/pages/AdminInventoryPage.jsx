@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { SearchInput } from '@/components/common/SearchInput';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PaginationBar } from '@/components/common/PaginationBar';
+import { useIsMobile } from '@/hooks/ui/useIsMobile';
 import { usePagination } from '@/hooks/ui/usePagination';
 import { useAuth } from '@/context/auth/useAuth';
 import { useStore } from '@/context/store/useStore';
@@ -23,6 +24,7 @@ export function AdminInventoryPage() {
   const { branches, activeBranch } = useAuth();
   const { items, stepItemStock } = useStore();
   const toast = useToast();
+  const isMobile = useIsMobile();
 
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState('Semua');
@@ -147,6 +149,81 @@ export function AdminInventoryPage() {
             title="Tidak ada suku cadang yang sesuai filter."
             description='Ubah kata kunci pencarian atau pilih status "Semua".'
           />
+        ) : isMobile ? (
+          <div className="space-y-3">
+            {paginatedSpareparts.map((item) => (
+              <article
+                key={item.id}
+                className="rounded-2xl border border-light-outline-variant bg-light-surface p-4 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[11px] text-light-outline">{item.sku}</p>
+                    <p className="text-sm font-semibold text-light-on-surface">{item.name}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-light-surface-container px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-light-on-surface-variant">
+                    Min: {item.minStock} {item.unit}
+                  </span>
+                </div>
+
+                <div className="mt-3 space-y-2 border-t border-light-outline-variant pt-3">
+                  {visibleBranches.map((branch) => {
+                    const stock = Number(item.stockByBranch[branch.id] ?? 0);
+                    const risk = getStockRiskStatus(stock, item.minStock, item.category);
+                    const isAdjusting = adjustingKey === `${item.id}:${branch.id}`;
+                    return (
+                      <div
+                        key={branch.id}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-light-surface-container-low px-3 py-2"
+                      >
+                        <span className="min-w-0 truncate text-xs font-medium text-light-on-surface">
+                          {branch.address}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleStepStock(item, branch.id, -1)}
+                            disabled={isAdjusting || stock <= 0}
+                            aria-label={`Kurangi stok ${item.name} di ${branch.address}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container disabled:opacity-40"
+                          >
+                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <span
+                            className={cn(
+                              'min-w-12 rounded-full border px-2 py-0.5 text-center text-xs font-semibold tabular-nums',
+                              getStockRiskBadgeClass(risk)
+                            )}
+                          >
+                            {stock}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleStepStock(item, branch.id, 1)}
+                            disabled={isAdjusting}
+                            aria-label={`Tambah stok ${item.name} di ${branch.address}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container disabled:opacity-40"
+                          >
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </article>
+            ))}
+
+            <PaginationBar
+              totalItems={spareparts.length}
+              itemsPerPage={ITEMS_PER_PAGE}
+              currentPage={currentPage}
+              onPageChange={setPage}
+              itemLabel="suku cadang"
+              ariaLabel="Navigasi halaman inventaris"
+              className="rounded-2xl border shadow-sm"
+            />
+          </div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-light-outline-variant bg-light-surface shadow-sm">
             <table className="w-full min-w-190 text-left text-sm">

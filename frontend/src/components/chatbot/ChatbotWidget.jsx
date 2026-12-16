@@ -95,11 +95,11 @@ export function ChatbotWidget() {
   };
 
   return (
-    <div className="no-print fixed bottom-5 right-5 z-40">
+    <div className="no-print fixed bottom-4 right-4 z-40 sm:bottom-5 sm:right-5">
       {isOpen ? (
         <section
           aria-label="Asisten Kios Sumber Urip"
-          className="flex w-80 flex-col overflow-hidden rounded-2xl border border-light-outline-variant bg-light-surface shadow-xl sm:w-96"
+          className="flex max-h-[calc(100dvh-5.5rem)] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-light-outline-variant bg-light-surface shadow-xl sm:max-h-none sm:w-96"
         >
           <div className="flex items-center justify-between bg-shell px-4 py-3 text-on-shell">
             <div className="flex items-center gap-2.5">

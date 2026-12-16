@@ -33,6 +33,7 @@ import {
   KpiCard,
   MarginBadge,
 } from '@/components/analytics/AnalyticsPrimitives';
+import { useIsMobile } from '@/hooks/ui/useIsMobile';
 import { HARI_LENGKAP, persen, ringkas } from '@/services/transaction/analyticsService';
 import { formatRupiah } from '@/lib/utils';
 
@@ -47,6 +48,7 @@ export function SalesAnalyticsTab({
   showAllProducts,
   onToggleShowAllProducts,
 }) {
+  const isMobile = useIsMobile();
   return (
     <>
       {/* 1. Ringkasan Eksekutif (4 KPI Cards Clean) */}
@@ -228,47 +230,73 @@ export function SalesAnalyticsTab({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-zinc-200/80 text-[11px] font-medium text-zinc-400">
-                    <th className="pb-2 font-medium">Kategori</th>
-                    <th className="pb-2 text-right font-medium">Omzet</th>
-                    <th className="pb-2 text-right font-medium">Porsi</th>
-                    <th className="pb-2 text-right font-medium">Margin</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {analytics.kategoriMatrix.map((row) => (
-                    <tr key={row.label} className="hover:bg-zinc-50/70">
-                      <td className="py-2.5 pr-3">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-sm"
-                            style={{ backgroundColor: row.color }}
-                          />
-                          <span
-                            className="max-w-36 truncate font-medium text-zinc-800"
-                            title={row.label}
-                          >
-                            {row.label}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 text-right font-semibold tabular-nums text-zinc-900">
-                        {ringkas(row.omzet)}
-                      </td>
-                      <td className="py-2.5 text-right tabular-nums text-zinc-500">
-                        {row.share.toFixed(1)}%
-                      </td>
-                      <td className="py-2.5 pl-3 text-right">
-                        <MarginBadge value={row.margin} />
-                      </td>
+            {isMobile ? (
+              <div className="space-y-2">
+                {analytics.kategoriMatrix.map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-100 bg-zinc-50/60 px-3 py-2.5 text-xs"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                        style={{ backgroundColor: row.color }}
+                      />
+                      <span className="truncate font-medium text-zinc-800" title={row.label}>
+                        {row.label}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                      <span className="font-semibold text-zinc-900">{ringkas(row.omzet)}</span>
+                      <span className="text-zinc-500">{row.share.toFixed(1)}%</span>
+                      <MarginBadge value={row.margin} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-zinc-200/80 text-[11px] font-medium text-zinc-400">
+                      <th className="pb-2 font-medium">Kategori</th>
+                      <th className="pb-2 text-right font-medium">Omzet</th>
+                      <th className="pb-2 text-right font-medium">Porsi</th>
+                      <th className="pb-2 text-right font-medium">Margin</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100">
+                    {analytics.kategoriMatrix.map((row) => (
+                      <tr key={row.label} className="hover:bg-zinc-50/70">
+                        <td className="py-2.5 pr-3">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                              style={{ backgroundColor: row.color }}
+                            />
+                            <span
+                              className="max-w-36 truncate font-medium text-zinc-800"
+                              title={row.label}
+                            >
+                              {row.label}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 text-right font-semibold tabular-nums text-zinc-900">
+                          {ringkas(row.omzet)}
+                        </td>
+                        <td className="py-2.5 text-right tabular-nums text-zinc-500">
+                          {row.share.toFixed(1)}%
+                        </td>
+                        <td className="py-2.5 pl-3 text-right">
+                          <MarginBadge value={row.margin} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </Card>
 

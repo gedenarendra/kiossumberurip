@@ -171,4 +171,42 @@ describe('Feature: Import Penjualan Excel (ImportSalesModal)', () => {
       postSpy.mock.calls.filter(([url]) => url === '/transactions/import/preview')
     ).toHaveLength(0);
   });
+
+  it('renders mobile card list instead of <table> on phone viewports (< 768px)', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    try {
+      mockBackendApi({
+        role: 'admin',
+        transactions: [
+          {
+            id: 'trx-mob-1',
+            invoiceNumber: 'INV-MOB-001',
+            branchId: 1,
+            branchName: 'Cabang Utama',
+            customerName: 'Budi Motor',
+            customerType: 'umum',
+            paymentMethod: 'QRIS',
+            status: 'Selesai',
+            total: 125000,
+            items: [],
+          },
+        ],
+      });
+      seedSession('admin');
+      renderApp(['/transactions']);
+
+      expect(await screen.findByText('INV-MOB-001')).toBeInTheDocument();
+      expect(screen.getByText('Budi Motor')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });

@@ -180,7 +180,7 @@ export function PosPage() {
 
   return (
     <Layout>
-      <div className="space-y-5">
+      <div className="space-y-5 pb-20 lg:pb-0">
         <PageHeader
           title="Kasir (POS) Bengkel"
           topContent={

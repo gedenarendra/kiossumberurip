@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ReceiptModal } from '@/components/transactions/ReceiptModal';
 import { ImportSalesModal } from '@/components/transactions/ImportSalesModal';
 import { PaginationBar } from '@/components/common/PaginationBar';
+import { useIsMobile } from '@/hooks/ui/useIsMobile';
 import { usePagination } from '@/hooks/ui/usePagination';
 import { filterTransactions } from '@/services/transaction/transactionService';
 import { CUSTOMER_TYPES } from '@/data/appConfig';
@@ -28,6 +29,7 @@ export function TransactionsPage() {
   const [isImportOpen, setIsImportOpen] = useState(false);
 
   const isAdmin = user?.role === 'admin';
+  const isMobile = useIsMobile();
   const filteredTransactions = filterTransactions(transactions, {
     branchScope,
     activeBranchId: activeBranch?.id,
@@ -70,16 +72,16 @@ export function TransactionsPage() {
           description="Daftar transaksi tersimpan beserta pratinjau cetak ulang nota."
           actions={
             isAdmin ? (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setIsImportOpen(true)}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-light-outline-variant bg-light-surface px-3.5 py-2 text-xs font-semibold text-light-on-surface shadow-xs transition-colors hover:bg-light-surface-container"
+                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-light-outline-variant bg-light-surface px-3.5 py-2 text-xs font-semibold text-light-on-surface shadow-xs transition-colors hover:bg-light-surface-container sm:flex-none"
                 >
                   <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
                   Import Excel (.xlsx)
                 </button>
-                <div className="inline-flex gap-1 rounded-xl border border-light-outline-variant bg-light-surface-container p-1">
+                <div className="inline-flex w-full justify-center gap-1 rounded-xl border border-light-outline-variant bg-light-surface-container p-1 sm:w-auto">
                   <button
                     type="button"
                     aria-pressed={branchScope === 'active'}
@@ -137,6 +139,90 @@ export function TransactionsPage() {
             title="Belum ada transaksi yang sesuai filter ini."
             description="Catat transaksi baru di menu Kasir (POS) atau ubah filter cabang/pencarian."
           />
+        ) : isMobile ? (
+          <div className="space-y-3">
+            {paginatedTransactions.map((trx) => {
+              const isCancelled = trx.status === 'Dibatalkan';
+              return (
+                <article
+                  key={trx.id}
+                  className="rounded-2xl border border-light-outline-variant bg-light-surface p-4 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-light-on-surface">
+                        {trx.invoiceNumber}
+                      </p>
+                      <p className="mt-0.5 text-xs text-light-on-surface-variant">
+                        {trx.branchName} • {trx.paymentMethod}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                        isCancelled
+                          ? 'bg-light-error-container text-light-on-error-container'
+                          : 'bg-success-container text-on-success-container'
+                      )}
+                    >
+                      {trx.status || 'Selesai'}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-light-outline-variant pt-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-light-on-surface">
+                        {trx.customerName}
+                      </p>
+                      <span className="mt-1 inline-block rounded-full bg-light-surface-container px-2 py-0.5 text-[11px] font-medium text-light-on-surface-variant">
+                        {CUSTOMER_TYPES.find((c) => c.id === trx.customerType)?.label || 'Umum'}
+                      </span>
+                    </div>
+                    <p
+                      className={cn(
+                        'shrink-0 text-sm font-bold tabular-nums',
+                        isCancelled
+                          ? 'text-light-on-surface-variant line-through'
+                          : 'text-light-on-surface'
+                      )}
+                    >
+                      {formatRupiah(trx.total)}
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenReceipt(trx)}
+                      className="min-h-9 flex-1 rounded-lg bg-light-surface-container px-3 py-1.5 text-xs font-semibold text-light-on-surface hover:bg-light-surface-container-high"
+                    >
+                      Lihat Nota
+                    </button>
+                    {isAdmin && !isCancelled && (
+                      <button
+                        type="button"
+                        onClick={() => handleCancel(trx)}
+                        disabled={cancellingId === trx.id}
+                        aria-label={`Batalkan ${trx.invoiceNumber}`}
+                        className="min-h-9 flex-1 rounded-lg bg-light-error-container px-3 py-1.5 text-xs font-semibold text-light-on-error-container hover:bg-red-100 disabled:opacity-40"
+                      >
+                        {cancellingId === trx.id ? 'Membatalkan...' : 'Batalkan'}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+            <PaginationBar
+              totalItems={filteredTransactions.length}
+              itemsPerPage={ITEMS_PER_PAGE}
+              currentPage={currentPage}
+              onPageChange={setPage}
+              itemLabel="nota"
+              ariaLabel="Navigasi halaman riwayat nota"
+              className="rounded-2xl border shadow-sm"
+            />
+          </div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-light-outline-variant bg-light-surface shadow-sm">
             <table className="w-full min-w-160 text-left text-sm">
